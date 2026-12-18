@@ -128,7 +128,7 @@ select {
 }
 
 /* ==========================================================================
-   3. TOP-RIGHT ACTION ICONS (Music On/Off + Settings)
+   3. TOP-RIGHT ACTION ICONS (Music On/Off + Theme + Settings)
    ========================================================================== */
 
 .top-controls {
@@ -190,7 +190,7 @@ select {
   gap: 48px;
 }
 
-/* Left Side: Artwork (Clicking toggles Light / Dark mode) */
+/* Left Side: Artwork */
 .artwork-column {
   display: flex;
   align-items: center;
@@ -323,12 +323,14 @@ select {
   transition: opacity 0.25s ease, color 0.3s ease;
 }
 
-/* Subtle hover-only secondary controls (Reset / Skip) beneath the ring */
+/* Subtle hover-only secondary controls (Reset / Skip / Log Now) beneath the ring */
 .timer-secondary-controls {
   margin-top: 18px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
   opacity: 0;
   transform: translateY(-4px);
   transition: opacity 0.25s ease, transform 0.25s ease;
@@ -359,6 +361,50 @@ select {
   border-color: transparent;
 }
 
+.subtle-pill-btn-accent {
+  border-color: var(--station-active-accent);
+  color: var(--text-primary);
+}
+
+.subtle-pill-btn-accent:hover {
+  background-color: var(--station-active-bg);
+}
+
+/* Minimal optional task note under the timer */
+.task-note-wrap {
+  margin-top: 14px;
+  width: min(290px, 76vw);
+}
+
+.task-note-input {
+  width: 100%;
+  text-align: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+  opacity: 0.72;
+  transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.task-note-input::placeholder {
+  color: var(--text-secondary);
+}
+
+.task-note-input:hover {
+  opacity: 0.95;
+  border-color: var(--border-subtle);
+}
+
+.task-note-input:focus {
+  outline: none;
+  opacity: 1;
+  background-color: var(--bg-card);
+  border-color: var(--ring-progress-focus);
+}
+
 /* ==========================================================================
    5. SETTINGS OVERLAY — BENTO-GRID CARD LAYOUT
    ========================================================================== */
@@ -370,9 +416,9 @@ select {
   z-index: 50;
   overflow-y: auto;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 32px 24px;
+  padding: 32px 24px 48px;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -385,18 +431,20 @@ select {
   pointer-events: auto;
 }
 
-/* Desktop 3-column Bento Grid matching the mockup layout */
+/* Desktop 3-column Bento Grid matching the mockup layout + full-width Sync card */
 .bento-grid {
   width: 100%;
   max-width: 960px;
+  margin: auto 0;
   display: grid;
   grid-template-columns: 1.32fr 0.86fr 1.12fr;
-  grid-template-rows: auto 1fr auto auto;
+  grid-template-rows: auto 1fr auto auto auto;
   grid-template-areas:
     "stations durations closebtn"
     "stations durations radios"
     "stations tick      radios"
-    "images   modes     modes";
+    "images   modes     modes"
+    "sync     sync      sync";
   gap: 20px;
   align-items: stretch;
 }
@@ -436,7 +484,6 @@ select {
   margin-bottom: 16px;
 }
 
-/* Card 1: Station List */
 /* Card 1: Station List */
 .card-stations {
   grid-area: stations;
@@ -657,6 +704,22 @@ select {
   outline-offset: 2px;
 }
 
+.toggle-switch-sm {
+  width: 52px;
+  height: 28px;
+}
+
+.toggle-switch-sm .toggle-slider::before {
+  width: 20px;
+  height: 20px;
+  left: 4px;
+  top: 4px;
+}
+
+.toggle-switch-sm input:checked + .toggle-slider::before {
+  transform: translateX(24px);
+}
+
 /* Card 4: State-Based Radio Dropdowns */
 .card-radios {
   grid-area: radios;
@@ -764,6 +827,250 @@ select {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
 }
 
+/* Card 7: History & Private Google Sheet Sync */
+.card-sync {
+  grid-area: sync;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sync-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.card-sync .card-title {
+  margin-bottom: 4px;
+}
+
+.sync-privacy-note {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.sync-count-badge {
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.sync-fields-grid {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 14px;
+}
+
+.sync-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sync-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sync-input {
+  width: 100%;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 0.92rem;
+  color: var(--text-primary);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.sync-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
+.sync-input:focus {
+  outline: none;
+  border-color: var(--ring-progress-focus);
+}
+
+.sync-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.sync-password-wrap .sync-input {
+  padding-right: 42px;
+}
+
+.sync-eye-btn {
+  position: absolute;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sync-eye-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-card-hover);
+}
+
+.sync-eye-btn .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.sync-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sync-auto-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.sync-auto-label {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.sync-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sync-btn {
+  padding: 10px 15px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease, opacity 0.18s ease;
+}
+
+.sync-btn:hover:not(:disabled) {
+  background-color: var(--bg-card-hover);
+  border-color: var(--text-secondary);
+}
+
+.sync-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.sync-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sync-btn-primary {
+  background-color: var(--station-active-bg);
+  border-color: var(--station-active-accent);
+}
+
+.sync-btn-danger:hover:not(:disabled) {
+  border-color: var(--btn-auto-border);
+}
+
+.sync-status-note {
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  min-height: 1.2em;
+}
+
+.sync-status-note.is-ok {
+  color: var(--station-active-accent);
+}
+
+.sync-status-note.is-error {
+  color: #e57373;
+}
+
+.recent-sessions-wrap {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 12px;
+}
+
+.recent-sessions-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.recent-sessions-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recent-session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.86rem;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background-color: var(--bg-input);
+}
+
+.recent-session-main {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-session-state {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.recent-session-state.is-synced {
+  background-color: var(--station-active-bg);
+  color: var(--station-active-accent);
+}
+
+.recent-session-state.is-pending {
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
 /* ==========================================================================
    6. RESPONSIVE DESIGN (Tablets & Mobile Screens)
    ========================================================================== */
@@ -805,12 +1112,17 @@ select {
       "modes"
       "stations"
       "radios"
-      "images";
+      "images"
+      "sync";
     gap: 16px;
   }
 
   .card-durations {
     flex-direction: row;
     justify-content: space-around;
+  }
+
+  .sync-fields-grid {
+    grid-template-columns: 1fr;
   }
 }

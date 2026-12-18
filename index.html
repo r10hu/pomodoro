@@ -9,14 +9,14 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
 
   <!-- Main Stylesheet (Color scheme variables are right at the top of styles.css) -->
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="styles.css?v=3">
 
   <!-- Modular App Scripts (order matters: config -> theme -> audio -> timer -> app) -->
-  <script defer src="config.js"></script>
-  <script defer src="theme.js"></script>
-  <script defer src="audio.js"></script>
-  <script defer src="timer.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="config.js?v=3"></script>
+  <script defer src="theme.js?v=3"></script>
+  <script defer src="audio.js?v=3"></script>
+  <script defer src="timer.js?v=3"></script>
+  <script defer src="app.js?v=3"></script>
 </head>
 <body>
   <!-- Top-Right Corner Controls -->
@@ -52,14 +52,14 @@
 
   <!-- Main Screen: Two-Column Layout -->
   <main class="main-view">
-    <!-- Left Column: Local Artwork (Click to toggle Light / Dark mode) -->
-    <section class="artwork-column" aria-label="Artwork and theme switcher">
+    <!-- Left Column: Local Artwork (Click to cycle artwork) -->
+    <section class="artwork-column" aria-label="Artwork switcher">
       <button
         type="button"
         id="artwork-toggle-theme"
         class="artwork-button"
-        title="Click artwork to switch Light / Dark mode"
-        aria-label="Toggle Light and Dark mode"
+        title="Click artwork to switch image"
+        aria-label="Switch artwork image"
       >
         <img
           id="main-artwork"
@@ -91,10 +91,32 @@
         </div>
       </div>
 
-      <!-- Uncluttered hover-only Reset & Skip controls -->
+      <!-- Uncluttered hover-only Reset, Skip & Finish-Early Log controls -->
       <div class="timer-secondary-controls" aria-label="Timer session actions">
         <button type="button" id="timer-reset-btn" class="subtle-pill-btn">Reset</button>
         <button type="button" id="timer-skip-btn" class="subtle-pill-btn">Skip</button>
+        <button
+          type="button"
+          id="timer-log-btn"
+          class="subtle-pill-btn subtle-pill-btn-accent"
+          title="Finish early and save elapsed time to history"
+          hidden
+        >
+          Log Now
+        </button>
+      </div>
+
+      <!-- Optional minimal task note (saved with each session) -->
+      <div class="task-note-wrap">
+        <input
+          type="text"
+          id="task-note-input"
+          class="task-note-input"
+          placeholder="Task note (optional)..."
+          maxlength="120"
+          autocomplete="off"
+          aria-label="Optional task note for session log"
+        >
       </div>
     </section>
   </main>
@@ -207,6 +229,88 @@
         >
           Manual
         </button>
+      </section>
+
+      <!-- 7. History & Private Google Sheet Sync Card (Stored ONLY in this browser) -->
+      <section class="bento-card card-sync" aria-labelledby="sync-heading">
+        <div class="sync-header">
+          <div>
+            <h2 id="sync-heading" class="card-title">History &amp; Google Sheet Sync</h2>
+            <p class="sync-privacy-note">
+              Saved only in this browser&rsquo;s memory. Nothing is ever uploaded to GitHub.
+            </p>
+          </div>
+          <span id="sync-count-badge" class="sync-count-badge">0 saved &middot; 0 pending</span>
+        </div>
+
+        <div class="sync-fields-grid">
+          <div class="sync-field">
+            <label for="sync-url-input" class="sync-label">Google Apps Script URL</label>
+            <input
+              type="url"
+              id="sync-url-input"
+              class="sync-input"
+              placeholder="https://script.google.com/macros/s/.../exec"
+              autocomplete="off"
+              spellcheck="false"
+            >
+          </div>
+
+          <div class="sync-field">
+            <label for="sync-passcode-input" class="sync-label">Secret Passcode</label>
+            <div class="sync-password-wrap">
+              <input
+                type="password"
+                id="sync-passcode-input"
+                class="sync-input"
+                placeholder="Your private passcode"
+                autocomplete="off"
+                spellcheck="false"
+              >
+              <button
+                type="button"
+                id="sync-passcode-toggle"
+                class="sync-eye-btn"
+                aria-label="Show passcode"
+                title="Show / hide passcode"
+              >
+                <span id="sync-passcode-eye-icon" class="material-symbols-outlined">visibility</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sync-controls-row">
+          <label class="sync-auto-wrap" for="sync-auto-toggle">
+            <span class="sync-auto-label">Auto-upload after each session</span>
+            <span class="toggle-switch toggle-switch-sm">
+              <input type="checkbox" id="sync-auto-toggle" checked>
+              <span class="toggle-slider"></span>
+            </span>
+          </label>
+
+          <div class="sync-actions">
+            <button type="button" id="sync-save-btn" class="sync-btn sync-btn-primary">
+              Test &amp; Save
+            </button>
+            <button type="button" id="sync-upload-btn" class="sync-btn">
+              Upload to Sheet
+            </button>
+            <button type="button" id="sync-csv-btn" class="sync-btn">
+              Download CSV
+            </button>
+            <button type="button" id="sync-clear-btn" class="sync-btn sync-btn-danger">
+              Clear Local
+            </button>
+          </div>
+        </div>
+
+        <p id="sync-status-note" class="sync-status-note" aria-live="polite"></p>
+
+        <div id="recent-sessions-wrap" class="recent-sessions-wrap" hidden>
+          <div class="recent-sessions-title">Recent sessions in browser</div>
+          <ul id="recent-sessions-list" class="recent-sessions-list"></ul>
+        </div>
       </section>
     </div>
   </div>

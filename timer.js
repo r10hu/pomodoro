@@ -3,6 +3,7 @@
    ==========================================================================
    Uses real system timestamps (Date.now()) so the clock stays accurate even
    when the browser tab is in the background.
+   Also tracks exact start/end timestamps and active elapsed time for logging.
    ========================================================================== */
 
 (function () {
@@ -29,6 +30,11 @@
       this.lastWholeSecond = Math.ceil(this.remainingMs / 1000);
       this.intervalId = null;
 
+      // Session logging trackers (exclude paused time)
+      this.sessionStartTimestamp = null;
+      this.elapsedActiveMs = 0;
+      this._runStartMs = null;
+
       this.onUpdate = onUpdate;
       this.onSecondTick = onSecondTick;
       this.onSessionComplete = onSessionComplete;
@@ -41,6 +47,14 @@
 
     getRemainingSeconds() {
       return Math.ceil(this.remainingMs / 1000);
+    }
+
+    getElapsedActiveSeconds() {
+      let totalMs = this.elapsedActiveMs;
+      if (this.isRunning && this._runStartMs !== null) {
+        totalMs += Math.max(0, Date.now() - this._runStartMs);
+      }
+      return Math.floor(totalMs / 1000);
     }
 
     // Progress ratio from 0 (start of session) to 1 (session finished)
@@ -64,10 +78,17 @@
       if (this.isRunning) return;
       if (this.remainingMs <= 0) {
         this.remainingMs = this.getTotalMs();
+        this._resetSessionTracker();
       }
 
+      const now = Date.now();
+      if (this.sessionStartTimestamp === null) {
+        this.sessionStartTimestamp = now;
+      }
+      this._runStartMs = now;
+
       this.isRunning = true;
-      this.endTime = Date.now() + this.remainingMs;
+      this.endTime = now + this.remainingMs;
       this.lastWholeSecond = Math.ceil(this.remainingMs / 1000);
 
       this._startLoop();
@@ -77,7 +98,13 @@
 
     pause() {
       if (!this.isRunning) return;
-      this.remainingMs = Math.max(0, this.endTime - Date.now());
+      const now = Date.now();
+      if (this._runStartMs !== null) {
+        this.elapsedActiveMs += Math.max(0, now - this._runStartMs);
+        this._runStartMs = null;
+      }
+
+      this.remainingMs = Math.max(0, this.endTime - now);
       this.isRunning = false;
       this.endTime = null;
 
@@ -100,6 +127,7 @@
       this.endTime = null;
       this.remainingMs = this.getTotalMs();
       this.lastWholeSecond = Math.ceil(this.remainingMs / 1000);
+      this._resetSessionTracker();
 
       this._emitStateChange();
       this._emitUpdate();
@@ -112,9 +140,53 @@
       this.session = this.session === "focus" ? "break" : "focus";
       this.remainingMs = this.getTotalMs();
       this.lastWholeSecond = Math.ceil(this.remainingMs / 1000);
+      this._resetSessionTracker();
 
       this._emitStateChange();
       this._emitUpdate();
+    }
+
+    // Finish early and record actual elapsed active time, then reset current session
+    finishEarly() {
+      const now = Date.now();
+      if (this.isRunning && this._runStartMs !== null) {
+        this.elapsedActiveMs += Math.max(0, now - this._runStartMs);
+        this._runStartMs = null;
+      }
+
+      const actualSeconds = Math.round(this.elapsedActiveMs / 1000);
+      if (actualSeconds < 1) {
+        return null;
+      }
+
+      const finishedSession = this.session;
+      const plannedSeconds =
+        finishedSession === "focus" ? this.focusSeconds : this.breakSeconds;
+      const startedAt = this.sessionStartTimestamp || now - actualSeconds * 1000;
+
+      const meta = {
+        session: finishedSession,
+        startedAt,
+        endedAt: now,
+        plannedSeconds,
+        actualSeconds,
+        completedEarly: true,
+      };
+
+      this._stopLoop();
+      this.isRunning = false;
+      this.endTime = null;
+      this.remainingMs = this.getTotalMs();
+      this.lastWholeSecond = Math.ceil(this.remainingMs / 1000);
+      this._resetSessionTracker();
+
+      if (typeof this.onSessionComplete === "function") {
+        this.onSessionComplete(finishedSession, meta);
+      }
+
+      this._emitStateChange();
+      this._emitUpdate();
+      return meta;
     }
 
     setAutoMode(enabled) {
@@ -131,12 +203,19 @@
       if (!this.isRunning) {
         this.remainingMs = this.getTotalMs();
         this.lastWholeSecond = Math.ceil(this.remainingMs / 1000);
+        this._resetSessionTracker();
       } else if (this.remainingMs > this.getTotalMs()) {
         this.remainingMs = this.getTotalMs();
         this.endTime = Date.now() + this.remainingMs;
       }
 
       this._emitUpdate();
+    }
+
+    _resetSessionTracker() {
+      this.sessionStartTimestamp = null;
+      this.elapsedActiveMs = 0;
+      this._runStartMs = null;
     }
 
     _startLoop() {
@@ -176,21 +255,48 @@
     }
 
     _handleSessionComplete() {
+      const now = Date.now();
       const finishedSession = this.session;
+      const plannedSeconds =
+        finishedSession === "focus" ? this.focusSeconds : this.breakSeconds;
+
+      if (this._runStartMs !== null) {
+        this.elapsedActiveMs += Math.max(0, now - this._runStartMs);
+        this._runStartMs = null;
+      }
+
+      const actualSeconds = Math.max(
+        1,
+        Math.min(plannedSeconds, Math.round(this.elapsedActiveMs / 1000) || plannedSeconds)
+      );
+      const startedAt = this.sessionStartTimestamp || now - plannedSeconds * 1000;
+
+      const meta = {
+        session: finishedSession,
+        startedAt,
+        endedAt: now,
+        plannedSeconds,
+        actualSeconds,
+        completedEarly: false,
+      };
 
       if (typeof this.onSessionComplete === "function") {
-        this.onSessionComplete(finishedSession);
+        this.onSessionComplete(finishedSession, meta);
       }
 
       // Advance to the next session (Focus -> Break, Break -> Focus)
       this.session = finishedSession === "focus" ? "break" : "focus";
       this.remainingMs = this.getTotalMs();
       this.lastWholeSecond = Math.ceil(this.remainingMs / 1000);
+      this._resetSessionTracker();
 
       if (this.autoMode) {
         // Keep running seamlessly in Auto mode
+        const nextStart = Date.now();
         this.isRunning = true;
-        this.endTime = Date.now() + this.remainingMs;
+        this.endTime = nextStart + this.remainingMs;
+        this.sessionStartTimestamp = nextStart;
+        this._runStartMs = nextStart;
       } else {
         // Pause at the start of the next session in Manual mode
         this._stopLoop();
@@ -210,6 +316,7 @@
           remainingSeconds: this.getRemainingSeconds(),
           progress: this.getProgress(),
           isMidSession: this.isMidSession(),
+          elapsedActiveSeconds: this.getElapsedActiveSeconds(),
         });
       }
     }
