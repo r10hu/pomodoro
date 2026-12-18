@@ -9,18 +9,29 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
 
   <!-- Main Stylesheet (Color scheme variables are right at the top of styles.css) -->
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 
-  <!-- Modular App Scripts (order matters: config -> theme -> audio -> timer -> app) -->
-  <script defer src="config.js?v=3"></script>
-  <script defer src="theme.js?v=3"></script>
-  <script defer src="audio.js?v=3"></script>
-  <script defer src="timer.js?v=3"></script>
-  <script defer src="app.js?v=3"></script>
+  <!-- Modular App Scripts (order matters: config -> theme -> audio -> timer -> sheets -> tasks -> app) -->
+  <script defer src="config.js?v=5"></script>
+  <script defer src="theme.js?v=5"></script>
+  <script defer src="audio.js?v=5"></script>
+  <script defer src="timer.js?v=5"></script>
+  <script defer src="sheets.js?v=5"></script>
+  <script defer src="tasks.js?v=5"></script>
+  <script defer src="app.js?v=5"></script>
 </head>
 <body>
   <!-- Top-Right Corner Controls -->
   <header class="top-controls" aria-label="Quick controls">
+    <button
+      type="button"
+      id="tasks-panel-toggle-btn"
+      class="icon-btn"
+      aria-label="Hide tasks panel"
+      title="Toggle Tasks Panel"
+    >
+      <span class="material-symbols-outlined">checklist</span>
+    </button>
     <button
       type="button"
       id="music-toggle-btn"
@@ -50,8 +61,8 @@
     </button>
   </header>
 
-  <!-- Main Screen: Two-Column Layout -->
-  <main class="main-view">
+  <!-- Main Screen: Three-Column Layout (Artwork | Timer | Tasks Feed) -->
+  <main id="main-view" class="main-view">
     <!-- Left Column: Local Artwork (Click to cycle artwork) -->
     <section class="artwork-column" aria-label="Artwork switcher">
       <button
@@ -70,7 +81,7 @@
       </button>
     </section>
 
-    <!-- Right Column: Circular Progress Ring + Countdown -->
+    <!-- Center Column: Circular Progress Ring + Countdown + Active Task -->
     <section id="timer-column" class="timer-column" aria-label="Pomodoro timer">
       <div
         id="timer-ring-btn"
@@ -99,26 +110,169 @@
           type="button"
           id="timer-log-btn"
           class="subtle-pill-btn subtle-pill-btn-accent"
-          title="Finish early and save elapsed time to history"
+          title="Finish early and save elapsed time to history & Google Task"
           hidden
         >
           Log Now
         </button>
       </div>
 
-      <!-- Optional minimal task note (saved with each session) -->
+      <!-- Active "Working On" Task Bar with Complete Button -->
       <div class="task-note-wrap">
-        <input
-          type="text"
-          id="task-note-input"
-          class="task-note-input"
-          placeholder="Task note (optional)..."
-          maxlength="120"
-          autocomplete="off"
-          aria-label="Optional task note for session log"
-        >
+        <div id="active-task-bar" class="active-task-bar">
+          <input
+            type="text"
+            id="task-note-input"
+            class="task-note-input"
+            placeholder="Working on... (or click a task →)"
+            maxlength="140"
+            autocomplete="off"
+            aria-label="Current task you are working on"
+          >
+          <button
+            type="button"
+            id="active-task-complete-btn"
+            class="active-task-check-btn"
+            title="Mark current task as completed"
+            aria-label="Mark current task as completed"
+          >
+            <span class="material-symbols-outlined">check</span>
+          </button>
+        </div>
+        <p id="active-task-meta" class="active-task-meta" aria-live="polite"></p>
       </div>
     </section>
+
+    <!-- Right Column: Twitch-Chat Style Tasks Panel -->
+    <aside id="tasks-panel" class="tasks-panel" aria-label="Tasks and study misc">
+      <div class="tasks-panel-header">
+        <div class="tasks-tabs" role="tablist" aria-label="Task lists">
+          <button
+            type="button"
+            id="tasks-tab-main"
+            class="tasks-tab-btn is-active"
+            role="tab"
+            aria-selected="true"
+          >
+            <span>Tasks</span>
+            <span id="tasks-main-count" class="tasks-tab-count">0</span>
+          </button>
+          <button
+            type="button"
+            id="tasks-tab-misc"
+            class="tasks-tab-btn"
+            role="tab"
+            aria-selected="false"
+            title="Quick misc tasks that pop up while studying"
+          >
+            <span>Misc</span>
+            <span id="tasks-misc-count" class="tasks-tab-count">0</span>
+          </button>
+        </div>
+
+        <div class="tasks-header-actions">
+          <button
+            type="button"
+            id="tasks-toggle-completed-btn"
+            class="tasks-mini-icon-btn"
+            title="Show completed tasks"
+            aria-label="Show completed tasks"
+            aria-pressed="false"
+          >
+            <span class="material-symbols-outlined">task_alt</span>
+          </button>
+          <button
+            type="button"
+            id="tasks-refresh-btn"
+            class="tasks-mini-icon-btn"
+            title="Sync with Google Tasks"
+            aria-label="Sync with Google Tasks"
+          >
+            <span class="material-symbols-outlined">sync</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Subtle sync / mode status strip -->
+      <div id="tasks-status-bar" class="tasks-status-bar" aria-live="polite"></div>
+
+      <!-- Scrollable Twitch-chat style task feed -->
+      <div id="tasks-feed" class="tasks-feed">
+        <ul id="tasks-pending-list" class="tasks-chat-list" aria-label="Pending tasks"></ul>
+
+        <div id="tasks-empty-state" class="tasks-empty-state" hidden>
+          No pending tasks here yet. Type below to add one.
+        </div>
+
+        <!-- Revealed when user clicks the Completed button -->
+        <div id="tasks-completed-section" class="tasks-completed-section" hidden>
+          <div class="tasks-completed-divider">
+            <span>Completed</span>
+            <span id="tasks-completed-count">0</span>
+          </div>
+          <ul id="tasks-completed-list" class="tasks-chat-list tasks-chat-list-done" aria-label="Completed tasks"></ul>
+        </div>
+      </div>
+
+      <!-- Twitch-chat style Add Task footer -->
+      <form id="tasks-add-form" class="tasks-add-form" autocomplete="off">
+        <div id="tasks-schedule-row" class="tasks-schedule-row" hidden>
+          <input
+            type="date"
+            id="tasks-add-date"
+            class="tasks-schedule-input"
+            aria-label="Schedule date"
+            title="Scheduled date (optional)"
+          >
+          <input
+            type="time"
+            id="tasks-add-time"
+            class="tasks-schedule-input"
+            aria-label="Schedule time"
+            title="Scheduled time (optional)"
+          >
+          <button
+            type="button"
+            id="tasks-clear-schedule-btn"
+            class="tasks-schedule-clear-btn"
+            title="Clear schedule"
+            aria-label="Clear schedule"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="tasks-input-row">
+          <button
+            type="button"
+            id="tasks-schedule-toggle-btn"
+            class="tasks-input-icon-btn"
+            title="Set schedule date & time"
+            aria-label="Set schedule date and time"
+            aria-expanded="false"
+          >
+            <span class="material-symbols-outlined">schedule</span>
+          </button>
+          <input
+            type="text"
+            id="tasks-add-input"
+            class="tasks-add-input"
+            placeholder="Add a task..."
+            maxlength="160"
+            aria-label="New task title"
+          >
+          <button
+            type="submit"
+            id="tasks-add-submit-btn"
+            class="tasks-send-btn"
+            title="Add task"
+            aria-label="Add task"
+          >
+            <span class="material-symbols-outlined">arrow_upward</span>
+          </button>
+        </div>
+      </form>
+    </aside>
   </main>
 
   <!-- Settings Screen: Full-Screen Bento-Grid Overlay -->
@@ -231,11 +385,11 @@
         </button>
       </section>
 
-      <!-- 7. History & Private Google Sheet Sync Card (Stored ONLY in this browser) -->
+      <!-- 7. History & Private Google Sync Card (Sheets + Google Tasks) -->
       <section class="bento-card card-sync" aria-labelledby="sync-heading">
         <div class="sync-header">
           <div>
-            <h2 id="sync-heading" class="card-title">History &amp; Google Sheet Sync</h2>
+            <h2 id="sync-heading" class="card-title">Google Sync (Sheets &amp; Tasks)</h2>
             <p class="sync-privacy-note">
               Saved only in this browser&rsquo;s memory. Nothing is ever uploaded to GitHub.
             </p>
@@ -282,7 +436,7 @@
 
         <div class="sync-controls-row">
           <label class="sync-auto-wrap" for="sync-auto-toggle">
-            <span class="sync-auto-label">Auto-upload after each session</span>
+            <span class="sync-auto-label">Auto-upload sessions to Sheet</span>
             <span class="toggle-switch toggle-switch-sm">
               <input type="checkbox" id="sync-auto-toggle" checked>
               <span class="toggle-slider"></span>

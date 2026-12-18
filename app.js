@@ -1,52 +1,24 @@
 /* ==========================================================================
-   MAIN APPLICATION CONTROLLER
+   MAIN APPLICATION CONTROLLER (app.js)
    ==========================================================================
-   Connects the HTML interface, localStorage preferences, session history,
-   private Google Sheet sync, PomodoroTimer, and PomodoroAudio together.
-   Zero secrets or URLs are ever stored in this code — everything stays in
-   your own browser's localStorage.
+   Connects the UI, localStorage preferences, PomodoroTimer, PomodoroAudio,
+   PomodoroTheme, PomodoroSheets (sheets.js), and PomodoroTasks (tasks.js).
    ========================================================================== */
 
 (function () {
   "use strict";
 
   const STORAGE_KEY = "pomodoro_clock_preferences_v1";
-  const HISTORY_STORAGE_KEY = "pomodoro_clock_history_v1";
-  const SYNC_CONFIG_KEY = "pomodoro_clock_sync_config_v1";
   const config = window.POMODORO_CONFIG;
 
   // ------------------------------------------------------------------------
-  // Time & Date Formatting Helpers
+  // Time Formatting Helpers (MM:SS)
   // ------------------------------------------------------------------------
   function formatTime(totalSeconds) {
     const safe = Math.max(0, Math.round(totalSeconds));
     const mins = Math.floor(safe / 60);
     const secs = safe % 60;
     return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-  }
-
-  function formatLocalDate(timestamp) {
-    const d = new Date(timestamp);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }
-
-  function formatLocalClock(timestamp) {
-    const d = new Date(timestamp);
-    const hours = String(d.getHours()).padStart(2, "0");
-    const mins = String(d.getMinutes()).padStart(2, "0");
-    const secs = String(d.getSeconds()).padStart(2, "0");
-    return `${hours}:${mins}:${secs}`;
-  }
-
-  function generateSessionId() {
-    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-  }
-
-  function secondsToMinutesRounded(seconds) {
-    return Math.round((Math.max(0, seconds) / 60) * 10) / 10;
   }
 
   // Accepts "50:00", "25", "1:30", etc. Returns total seconds or null if invalid.
@@ -75,7 +47,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // Browser Storage (Preferences, Session History, Private Sync Config)
+  // Preferences Persistence (localStorage)
   // ------------------------------------------------------------------------
   function getDefaultPreferences() {
     const d = config.defaults || {};
@@ -91,8 +63,8 @@
       focusRadio: d.focusRadio || "off",
       breakRadio: d.breakRadio || "off",
       pauseRadio: d.pauseRadio || "off",
-      taskNote: "",
       autoSync: true,
+      tasksPanelVisible: true,
     };
   }
 
@@ -116,151 +88,16 @@
     }
   }
 
-  function loadHistory() {
-    try {
-      const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_err) {
-      return [];
-    }
-  }
-
-  function saveHistory(history) {
-    try {
-      window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history));
-    } catch (_err) {
-      // Ignore storage quota or private-mode restrictions
-    }
-  }
-
-  function loadSyncConfig() {
-    try {
-      const raw = window.localStorage.getItem(SYNC_CONFIG_KEY);
-      if (!raw) return { scriptUrl: "", passcode: "" };
-      const parsed = JSON.parse(raw);
-      return {
-        scriptUrl: typeof parsed.scriptUrl === "string" ? parsed.scriptUrl.trim() : "",
-        passcode: typeof parsed.passcode === "string" ? parsed.passcode : "",
-      };
-    } catch (_err) {
-      return { scriptUrl: "", passcode: "" };
-    }
-  }
-
-  function saveSyncConfig(syncCfg) {
-    try {
-      window.localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify(syncCfg));
-    } catch (_err) {
-      // Ignore storage quota or private-mode restrictions
-    }
-  }
-
-  // ------------------------------------------------------------------------
-  // CSV Export Helper
-  // ------------------------------------------------------------------------
-  function csvEscape(value) {
-    const str = String(value == null ? "" : value);
-    if (/[",\r\n]/.test(str)) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  }
-
-  function buildHistoryCsv(history) {
-    const headers = [
-      "Session ID",
-      "Date",
-      "Start Time",
-      "End Time",
-      "Type",
-      "Duration (min)",
-      "Planned (min)",
-      "Task Note",
-      "Synced",
-    ];
-    const rows = [headers.map(csvEscape).join(",")];
-    history.forEach((item) => {
-      rows.push(
-        [
-          item.id,
-          item.date,
-          item.startTime,
-          item.endTime,
-          item.type,
-          item.durationMinutes,
-          item.plannedMinutes,
-          item.task || "",
-          item.synced ? "Yes" : "No",
-        ]
-          .map(csvEscape)
-          .join(",")
-      );
-    });
-    return "\uFEFF" + rows.join("\r\n");
-  }
-
-  // ------------------------------------------------------------------------
-  // Google Apps Script Network Helper (CORS-safe text/plain POST)
-  // ------------------------------------------------------------------------
-  async function postToAppsScript(scriptUrl, payload) {
-    const cleanUrl = String(scriptUrl || "").trim();
-    if (!cleanUrl) {
-      throw new Error("Paste your Google Apps Script Web App URL first.");
-    }
-    if (!cleanUrl.startsWith("https://script.google.com/macros/s/") || !cleanUrl.endsWith("/exec")) {
-      throw new Error(
-        "That link does not look right. Copy the Web App URL ending in /exec from Apps Script -> Deploy."
-      );
-    }
-
-    let response;
-    try {
-      response = await fetch(cleanUrl, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload),
-        redirect: "follow",
-      });
-    } catch (_networkErr) {
-      throw new Error(
-        "Could not reach Google Sheets. Check your internet connection, and make sure Apps Script 'Who has access' is set to 'Anyone'."
-      );
-    }
-
-    const rawText = await response.text();
-    let data;
-    try {
-      data = JSON.parse(rawText);
-    } catch (_parseErr) {
-      throw new Error(
-        "Google returned a login or error page instead of JSON. In Apps Script -> Deploy -> Manage deployments, set 'Who has access' to 'Anyone' and redeploy."
-      );
-    }
-
-    if (!data || data.ok !== true) {
-      if (data && data.error === "INVALID_PASSCODE") {
-        throw new Error(
-          "Wrong passcode. Make sure it matches SECRET_PASSCODE inside your Google Apps Script."
-        );
-      }
-      throw new Error((data && data.message) || "Google Sheet rejected the request.");
-    }
-
-    return data;
-  }
-
   // ------------------------------------------------------------------------
   // Initialize App on DOM Ready
   // ------------------------------------------------------------------------
   document.addEventListener("DOMContentLoaded", () => {
     const prefs = loadPreferences();
-    let history = loadHistory();
-    let syncConfig = loadSyncConfig();
-    let isUploading = false;
 
     // DOM Elements — Main View
+    const mainView = document.getElementById("main-view");
+    const tasksPanel = document.getElementById("tasks-panel");
+    const tasksPanelToggleBtn = document.getElementById("tasks-panel-toggle-btn");
     const musicToggleBtn = document.getElementById("music-toggle-btn");
     const musicToggleIcon = document.getElementById("music-toggle-icon");
     const themeToggleBtn = document.getElementById("theme-toggle-btn");
@@ -276,7 +113,6 @@
     const resetBtn = document.getElementById("timer-reset-btn");
     const skipBtn = document.getElementById("timer-skip-btn");
     const logNowBtn = document.getElementById("timer-log-btn");
-    const taskNoteInput = document.getElementById("task-note-input");
 
     // DOM Elements — Settings Bento Overlay
     const settingsOverlay = document.getElementById("settings-overlay");
@@ -292,21 +128,7 @@
     const imageSelect = document.getElementById("image-select");
     const modeAutoBtn = document.getElementById("mode-auto-btn");
     const modeManualBtn = document.getElementById("mode-manual-btn");
-
-    // DOM Elements — History & Sheet Sync Card
-    const syncCountBadge = document.getElementById("sync-count-badge");
-    const syncUrlInput = document.getElementById("sync-url-input");
-    const syncPasscodeInput = document.getElementById("sync-passcode-input");
-    const syncPasscodeToggle = document.getElementById("sync-passcode-toggle");
-    const syncPasscodeEyeIcon = document.getElementById("sync-passcode-eye-icon");
     const syncAutoToggle = document.getElementById("sync-auto-toggle");
-    const syncSaveBtn = document.getElementById("sync-save-btn");
-    const syncUploadBtn = document.getElementById("sync-upload-btn");
-    const syncCsvBtn = document.getElementById("sync-csv-btn");
-    const syncClearBtn = document.getElementById("sync-clear-btn");
-    const syncStatusNote = document.getElementById("sync-status-note");
-    const recentSessionsWrap = document.getElementById("recent-sessions-wrap");
-    const recentSessionsList = document.getElementById("recent-sessions-list");
 
     // Prepare SVG clockwise progress ring math
     const radius = Number(ringProgress.getAttribute("r"));
@@ -314,14 +136,71 @@
     ringProgress.style.strokeDasharray = `${circumference}`;
     ringProgress.style.strokeDashoffset = `${circumference}`;
 
-    // Initialize Dynamic Image Theme Engine (optional module)
+    // Initialize Dynamic Image Theme Engine & Audio Engine
     const dynamicTheme = window.PomodoroTheme ? new window.PomodoroTheme(config) : null;
-
-    // Initialize Audio & Timer Engines
     const audio = new window.PomodoroAudio(config);
     audio.setTickEnabled(prefs.tickEnabled);
     audio.setMusicEnabled(prefs.musicEnabled);
 
+    // Initialize Modular Sheets & Tasks Managers
+    let tasksManager = null;
+    const sheetsManager = window.PomodoroSheets
+      ? new window.PomodoroSheets({
+          getAutoSync: () => prefs.autoSync !== false,
+          onConfigSaved: (connected) => {
+            if (connected && tasksManager) {
+              tasksManager.syncFromGoogle({ userInitiated: false });
+            }
+          },
+        })
+      : null;
+
+    if (sheetsManager) {
+      sheetsManager.bindUI({
+        countBadge: document.getElementById("sync-count-badge"),
+        urlInput: document.getElementById("sync-url-input"),
+        passcodeInput: document.getElementById("sync-passcode-input"),
+        passcodeToggle: document.getElementById("sync-passcode-toggle"),
+        passcodeEyeIcon: document.getElementById("sync-passcode-eye-icon"),
+        saveBtn: document.getElementById("sync-save-btn"),
+        uploadBtn: document.getElementById("sync-upload-btn"),
+        csvBtn: document.getElementById("sync-csv-btn"),
+        clearBtn: document.getElementById("sync-clear-btn"),
+        statusNote: document.getElementById("sync-status-note"),
+        recentWrap: document.getElementById("recent-sessions-wrap"),
+        recentList: document.getElementById("recent-sessions-list"),
+      });
+    }
+
+    if (window.PomodoroTasks) {
+      tasksManager = new window.PomodoroTasks({ sheets: sheetsManager });
+      tasksManager.bindUI({
+        activeInput: document.getElementById("task-note-input"),
+        activeCompleteBtn: document.getElementById("active-task-complete-btn"),
+        activeMeta: document.getElementById("active-task-meta"),
+        tabMain: document.getElementById("tasks-tab-main"),
+        tabMisc: document.getElementById("tasks-tab-misc"),
+        mainCount: document.getElementById("tasks-main-count"),
+        miscCount: document.getElementById("tasks-misc-count"),
+        toggleCompletedBtn: document.getElementById("tasks-toggle-completed-btn"),
+        refreshBtn: document.getElementById("tasks-refresh-btn"),
+        statusBar: document.getElementById("tasks-status-bar"),
+        pendingList: document.getElementById("tasks-pending-list"),
+        emptyState: document.getElementById("tasks-empty-state"),
+        completedSection: document.getElementById("tasks-completed-section"),
+        completedCount: document.getElementById("tasks-completed-count"),
+        completedList: document.getElementById("tasks-completed-list"),
+        addForm: document.getElementById("tasks-add-form"),
+        addInput: document.getElementById("tasks-add-input"),
+        scheduleToggleBtn: document.getElementById("tasks-schedule-toggle-btn"),
+        scheduleRow: document.getElementById("tasks-schedule-row"),
+        addDate: document.getElementById("tasks-add-date"),
+        addTime: document.getElementById("tasks-add-time"),
+        clearScheduleBtn: document.getElementById("tasks-clear-schedule-btn"),
+      });
+    }
+
+    // Initialize Timer Engine
     const timer = new window.PomodoroTimer({
       focusSeconds: prefs.focusSeconds,
       breakSeconds: prefs.breakSeconds,
@@ -336,7 +215,27 @@
             audio.playBreakEnd();
           }
         }
-        recordCompletedSession(finishedSession, meta);
+
+        const taskTitle = tasksManager ? tasksManager.getCurrentTaskTitle() : "";
+        const plannedSeconds =
+          (meta && meta.plannedSeconds) ||
+          (finishedSession === "focus" ? prefs.focusSeconds : prefs.breakSeconds);
+        const actualSeconds = (meta && meta.actualSeconds) || plannedSeconds;
+
+        if (sheetsManager) {
+          sheetsManager.recordSession({
+            finishedSession,
+            startedAt: meta && meta.startedAt,
+            endedAt: meta && meta.endedAt,
+            plannedSeconds,
+            actualSeconds,
+            taskTitle,
+          });
+        }
+
+        if (finishedSession === "focus" && tasksManager) {
+          tasksManager.logFocusTimeToActiveTask(actualSeconds);
+        }
       },
       onStateChange: ({ playbackState }) => {
         applyStateRadio(playbackState);
@@ -344,218 +243,25 @@
     });
 
     // ----------------------------------------------------------------------
-    // Session History & Google Sheet Sync
+    // Tasks Panel Show / Hide Toggle
     // ----------------------------------------------------------------------
-    function setSyncStatus(message, tone = "neutral") {
-      if (!syncStatusNote) return;
-      syncStatusNote.textContent = message || "";
-      syncStatusNote.classList.remove("is-ok", "is-error");
-      if (tone === "ok") syncStatusNote.classList.add("is-ok");
-      if (tone === "error") syncStatusNote.classList.add("is-error");
-    }
-
-    function renderSyncSummary() {
-      const total = history.length;
-      const pending = history.filter((item) => !item.synced).length;
-
-      if (syncCountBadge) {
-        syncCountBadge.textContent = `${total} saved · ${pending} pending`;
-      }
-
-      if (recentSessionsWrap && recentSessionsList) {
-        if (total === 0) {
-          recentSessionsWrap.hidden = true;
-          recentSessionsList.innerHTML = "";
-        } else {
-          recentSessionsWrap.hidden = false;
-          recentSessionsList.innerHTML = "";
-          const recent = history.slice(-5).reverse();
-          recent.forEach((item) => {
-            const li = document.createElement("li");
-            li.className = "recent-session-item";
-
-            const mainSpan = document.createElement("span");
-            mainSpan.className = "recent-session-main";
-            const taskSuffix = item.task ? ` · ${item.task}` : "";
-            mainSpan.textContent = `${item.date} ${item.startTime.slice(0, 5)} · ${item.type} (${item.durationMinutes}m)${taskSuffix}`;
-
-            const badge = document.createElement("span");
-            badge.className = `recent-session-state ${item.synced ? "is-synced" : "is-pending"}`;
-            badge.textContent = item.synced ? "Synced" : "Local";
-
-            li.appendChild(mainSpan);
-            li.appendChild(badge);
-            recentSessionsList.appendChild(li);
-          });
-        }
+    function applyTasksPanelVisibility() {
+      const visible = prefs.tasksPanelVisible !== false;
+      if (tasksPanel) tasksPanel.hidden = !visible;
+      if (mainView) mainView.classList.toggle("tasks-hidden", !visible);
+      if (tasksPanelToggleBtn) {
+        tasksPanelToggleBtn.classList.toggle("is-muted", !visible);
+        tasksPanelToggleBtn.title = visible ? "Hide Tasks Panel" : "Show Tasks Panel";
+        tasksPanelToggleBtn.setAttribute("aria-label", tasksPanelToggleBtn.title);
       }
     }
 
-    function recordCompletedSession(finishedSession, meta) {
-      const now = Date.now();
-      const startedAt = (meta && meta.startedAt) || now;
-      const endedAt = (meta && meta.endedAt) || now;
-      const plannedSeconds =
-        (meta && meta.plannedSeconds) ||
-        (finishedSession === "focus" ? prefs.focusSeconds : prefs.breakSeconds);
-      const actualSeconds = (meta && meta.actualSeconds) || plannedSeconds;
-
-      const entry = {
-        id: generateSessionId(),
-        date: formatLocalDate(endedAt),
-        startTime: formatLocalClock(startedAt),
-        endTime: formatLocalClock(endedAt),
-        type: finishedSession === "break" ? "Break" : "Focus",
-        durationMinutes: secondsToMinutesRounded(actualSeconds),
-        plannedMinutes: secondsToMinutesRounded(plannedSeconds),
-        task: (prefs.taskNote || "").trim(),
-        synced: false,
-      };
-
-      history.push(entry);
-      saveHistory(history);
-      renderSyncSummary();
-
-      if (prefs.autoSync && syncConfig.scriptUrl && syncConfig.passcode) {
-        uploadPendingSessions({ silentIfNone: true });
-      } else {
-        setSyncStatus(
-          `Saved ${entry.type} session (${entry.durationMinutes} min) to browser memory.`,
-          "ok"
-        );
-      }
-    }
-
-    async function uploadPendingSessions({ silentIfNone = false } = {}) {
-      if (isUploading) return;
-
-      const url = (syncUrlInput ? syncUrlInput.value : syncConfig.scriptUrl).trim();
-      const passcode = syncPasscodeInput ? syncPasscodeInput.value : syncConfig.passcode;
-
-      if (!url || !passcode) {
-        if (!silentIfNone) {
-          setSyncStatus(
-            "Enter your Google Apps Script URL and Secret Passcode first, then click Test & Save.",
-            "error"
-          );
-        }
-        return;
-      }
-
-      const pending = history.filter((item) => !item.synced);
-      if (pending.length === 0) {
-        if (!silentIfNone) {
-          setSyncStatus(
-            history.length === 0
-              ? "No sessions recorded yet. Finish a Pomodoro (or click Log Now) first."
-              : `All ${history.length} saved sessions are already uploaded to your Google Sheet.`,
-            "ok"
-          );
-        }
-        return;
-      }
-
-      isUploading = true;
-      if (syncUploadBtn) syncUploadBtn.disabled = true;
-      setSyncStatus(`Uploading ${pending.length} session(s) to Google Sheet...`);
-
-      try {
-        const result = await postToAppsScript(url, {
-          action: "append",
-          passcode,
-          sessions: pending,
-        });
-
-        const uploadedIds = new Set(pending.map((item) => item.id));
-        history = history.map((item) =>
-          uploadedIds.has(item.id) ? Object.assign({}, item, { synced: true }) : item
-        );
-        saveHistory(history);
-        renderSyncSummary();
-
-        const added = typeof result.added === "number" ? result.added : pending.length;
-        const skipped = typeof result.skipped === "number" ? result.skipped : 0;
-        const extra = skipped > 0 ? ` (${skipped} already in sheet)` : "";
-        setSyncStatus(`Uploaded ${added} session(s) to your Google Sheet.${extra}`, "ok");
-      } catch (err) {
-        setSyncStatus(err.message || "Upload failed.", "error");
-      } finally {
-        isUploading = false;
-        if (syncUploadBtn) syncUploadBtn.disabled = false;
-      }
-    }
-
-    async function handleSaveAndTestSync() {
-      const url = syncUrlInput.value.trim();
-      const passcode = syncPasscodeInput.value;
-
-      syncConfig = { scriptUrl: url, passcode };
-      saveSyncConfig(syncConfig);
-
-      if (!url && !passcode) {
-        setSyncStatus("Cleared saved Google Sheet settings from this browser.", "ok");
-        return;
-      }
-
-      if (!url || !passcode) {
-        setSyncStatus("Saved locally. Enter both the Script URL and Secret Passcode to test.", "error");
-        return;
-      }
-
-      syncSaveBtn.disabled = true;
-      setSyncStatus("Testing connection to your Google Sheet...");
-
-      try {
-        const result = await postToAppsScript(url, {
-          action: "ping",
-          passcode,
-        });
-        setSyncStatus(
-          result.message || "Connected! Settings saved privately in this browser.",
-          "ok"
-        );
-      } catch (err) {
-        setSyncStatus(err.message || "Connection test failed.", "error");
-      } finally {
-        syncSaveBtn.disabled = false;
-      }
-    }
-
-    function handleDownloadCsv() {
-      if (history.length === 0) {
-        setSyncStatus("No sessions saved yet to export.", "error");
-        return;
-      }
-      const csvText = buildHistoryCsv(history);
-      const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = blobUrl;
-      a.download = `pomodoro-history-${formatLocalDate(Date.now())}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(blobUrl);
-      setSyncStatus(`Downloaded CSV with ${history.length} session(s).`, "ok");
-    }
-
-    function handleClearLocalHistory() {
-      if (history.length === 0) {
-        setSyncStatus("Browser history is already empty.");
-        return;
-      }
-      const pending = history.filter((item) => !item.synced).length;
-      const warning =
-        pending > 0
-          ? `Clear ${history.length} saved session(s) from this browser? (${pending} have not been uploaded to Google Sheets yet.)`
-          : `Clear all ${history.length} saved session(s) from this browser? Your Google Sheet rows will stay untouched.`;
-
-      if (!window.confirm(warning)) return;
-
-      history = [];
-      saveHistory(history);
-      renderSyncSummary();
-      setSyncStatus("Local browser history cleared.", "ok");
+    if (tasksPanelToggleBtn) {
+      tasksPanelToggleBtn.addEventListener("click", () => {
+        prefs.tasksPanelVisible = !(prefs.tasksPanelVisible !== false);
+        applyTasksPanelVisibility();
+        savePreferences(prefs);
+      });
     }
 
     // ----------------------------------------------------------------------
@@ -602,7 +308,6 @@
           return;
         }
 
-        // Preserve any custom id/label defined in config.js for matching files
         const configByPath = new Map();
         fallbackImages.forEach((item) => {
           if (item && item.path) {
@@ -625,7 +330,6 @@
           availableImages = fallbackImages;
         }
       } catch (_err) {
-        // Opening locally via file:// or without images.json falls back cleanly to config.js
         availableImages = fallbackImages;
       }
     }
@@ -676,7 +380,6 @@
     function populateRadioControls() {
       const stations = config.radioStations || [];
 
-      // 1. Clickable Station List Card
       stationListEl.innerHTML = "";
       stations.forEach((station) => {
         const li = document.createElement("li");
@@ -707,7 +410,6 @@
         }
 
         btn.addEventListener("click", () => {
-          // Clicking a station immediately plays/previews it (unmuting if needed)
           if (!prefs.musicEnabled) {
             prefs.musicEnabled = true;
             audio.setMusicEnabled(true);
@@ -722,7 +424,6 @@
         stationListEl.appendChild(li);
       });
 
-      // 2. Focus / Break / Pause Radio Dropdowns
       const dropdowns = [
         { el: focusRadioSelect, key: "focusRadio" },
         { el: breakRadioSelect, key: "breakRadio" },
@@ -818,7 +519,6 @@
       const timeStr = formatTime(remainingSeconds);
       timerDisplay.textContent = timeStr;
 
-      // Animate ring clockwise from 12 o'clock as elapsed progress grows 0 -> 1
       const dashOffset = circumference * (1 - progress);
       ringProgress.style.strokeDashoffset = `${dashOffset}`;
 
@@ -847,7 +547,7 @@
     // Settings Overlay Open / Close
     // ----------------------------------------------------------------------
     function openSettings() {
-      renderSyncSummary();
+      if (sheetsManager) sheetsManager.renderSummary();
       settingsOverlay.classList.add("is-open");
       settingsOverlay.setAttribute("aria-hidden", "false");
     }
@@ -860,8 +560,6 @@
     // ----------------------------------------------------------------------
     // Wire Up Event Listeners
     // ----------------------------------------------------------------------
-
-    // Click main artwork -> cycle to the next image
     artworkBtn.addEventListener("click", () => {
       if (availableImages.length < 2) return;
       const currentIndex = availableImages.findIndex((img) => img.id === prefs.imageId);
@@ -870,24 +568,14 @@
       imageSelect.value = nextImage.id;
     });
 
-    // Top-right Light / Dark mode button
     if (themeToggleBtn) {
       themeToggleBtn.addEventListener("click", () => {
         applyTheme(prefs.theme === "dark" ? "light" : "dark");
       });
     }
 
-    // Single-click timer -> Start / Pause
-    timerRingBtn.addEventListener("click", () => {
-      timer.toggle();
-    });
-
-    // Double-click timer -> Reset current session cleanly
-    timerRingBtn.addEventListener("dblclick", () => {
-      timer.reset();
-    });
-
-    // Keyboard support on timer ring (Space or Enter to start/pause)
+    timerRingBtn.addEventListener("click", () => timer.toggle());
+    timerRingBtn.addEventListener("dblclick", () => timer.reset());
     timerRingBtn.addEventListener("keydown", (event) => {
       if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
@@ -895,7 +583,6 @@
       }
     });
 
-    // Subtle hover controls below the ring
     resetBtn.addEventListener("click", () => timer.reset());
     skipBtn.addEventListener("click", () => timer.skip());
     if (logNowBtn) {
@@ -917,16 +604,6 @@
       });
     }
 
-    // Optional Task Note input (persisted in browser)
-    if (taskNoteInput) {
-      taskNoteInput.value = prefs.taskNote || "";
-      taskNoteInput.addEventListener("input", () => {
-        prefs.taskNote = taskNoteInput.value;
-        savePreferences(prefs);
-      });
-    }
-
-    // Top-right Music On/Off button
     musicToggleBtn.addEventListener("click", () => {
       prefs.musicEnabled = !prefs.musicEnabled;
       audio.setMusicEnabled(prefs.musicEnabled);
@@ -937,7 +614,6 @@
       savePreferences(prefs);
     });
 
-    // Settings open / close
     settingsOpenBtn.addEventListener("click", openSettings);
     settingsCloseBtn.addEventListener("click", closeSettings);
     document.addEventListener("keydown", (event) => {
@@ -946,7 +622,6 @@
       }
     });
 
-    // Editable Focus & Break durations
     function commitDurationEdit(inputEl, prefKey) {
       const parsedSeconds = parseTimeInput(inputEl.value);
       if (parsedSeconds !== null) {
@@ -970,14 +645,12 @@
       commitDurationEdit(breakDurationInput, "breakSeconds")
     );
 
-    // Tick toggle switch
     tickToggleInput.addEventListener("change", () => {
       prefs.tickEnabled = tickToggleInput.checked;
       audio.setTickEnabled(prefs.tickEnabled);
       savePreferences(prefs);
     });
 
-    // State-based radio dropdowns
     function handleRadioDropdownChange(key, matchingState, value) {
       prefs[key] = value;
       savePreferences(prefs);
@@ -996,12 +669,10 @@
       handleRadioDropdownChange("pauseRadio", "pause", e.target.value)
     );
 
-    // Image dropdown
     imageSelect.addEventListener("change", (e) => {
       applySelectedImage(e.target.value);
     });
 
-    // Auto / Manual mode buttons
     modeAutoBtn.addEventListener("click", () => {
       prefs.mode = "auto";
       timer.setAutoMode(true);
@@ -1016,9 +687,6 @@
       savePreferences(prefs);
     });
 
-    // Sync card controls
-    if (syncUrlInput) syncUrlInput.value = syncConfig.scriptUrl;
-    if (syncPasscodeInput) syncPasscodeInput.value = syncConfig.passcode;
     if (syncAutoToggle) {
       syncAutoToggle.checked = prefs.autoSync !== false;
       syncAutoToggle.addEventListener("change", () => {
@@ -1027,31 +695,11 @@
       });
     }
 
-    if (syncPasscodeToggle && syncPasscodeInput && syncPasscodeEyeIcon) {
-      syncPasscodeToggle.addEventListener("click", () => {
-        const showing = syncPasscodeInput.type === "text";
-        syncPasscodeInput.type = showing ? "password" : "text";
-        syncPasscodeEyeIcon.textContent = showing ? "visibility" : "visibility_off";
-        syncPasscodeToggle.setAttribute(
-          "aria-label",
-          showing ? "Show passcode" : "Hide passcode"
-        );
-      });
-    }
-
-    if (syncSaveBtn) syncSaveBtn.addEventListener("click", handleSaveAndTestSync);
-    if (syncUploadBtn) {
-      syncUploadBtn.addEventListener("click", () =>
-        uploadPendingSessions({ silentIfNone: false })
-      );
-    }
-    if (syncCsvBtn) syncCsvBtn.addEventListener("click", handleDownloadCsv);
-    if (syncClearBtn) syncClearBtn.addEventListener("click", handleClearLocalHistory);
-
     // ----------------------------------------------------------------------
     // Initial Render
     // ----------------------------------------------------------------------
     applyTheme(prefs.theme, { applyDynamic: false });
+    applyTasksPanelVisibility();
     loadAvailableImages().then(() => {
       populateImageSelect();
     });
@@ -1060,7 +708,6 @@
     tickToggleInput.checked = prefs.tickEnabled;
     renderMusicButton();
     renderModeButtons();
-    renderSyncSummary();
 
     renderTimer({
       session: timer.session,
@@ -1071,7 +718,6 @@
       elapsedActiveSeconds: timer.getElapsedActiveSeconds(),
     });
 
-    // Apply Pause Radio on initial load if one is configured
     const initialRadio = getConfiguredRadioForState(timer.getPlaybackState());
     if (initialRadio && initialRadio !== "off") {
       applyStateRadio(timer.getPlaybackState());

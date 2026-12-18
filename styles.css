@@ -180,13 +180,20 @@ select {
 .main-view {
   min-height: 100vh;
   width: 100%;
-  max-width: 1200px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 48px 40px;
+  padding: 64px 32px 40px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(220px, 0.95fr) minmax(300px, 1.05fr) minmax(290px, 360px);
   align-items: center;
   justify-items: center;
+  gap: 36px;
+  transition: max-width 0.25s ease;
+}
+
+.main-view.tasks-hidden {
+  max-width: 1200px;
+  grid-template-columns: 1fr 1fr;
   gap: 48px;
 }
 
@@ -411,39 +418,566 @@ select {
   background-color: var(--station-active-bg);
 }
 
-/* Minimal optional task note under the timer */
+/* Active "Working On" Task Bar under the timer */
 .task-note-wrap {
-  margin-top: 14px;
-  width: min(290px, 76vw);
+  margin-top: 16px;
+  width: min(330px, 82vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.active-task-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 999px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.2s ease, background-color 0.3s ease;
+}
+
+.active-task-bar:focus-within {
+  border-color: var(--ring-progress-focus);
 }
 
 .task-note-input {
-  width: 100%;
-  text-align: center;
+  flex: 1;
+  min-width: 0;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: 8px 14px;
-  font-size: 0.88rem;
+  border: none;
+  padding: 6px 4px;
+  font-size: 0.9rem;
   color: var(--text-primary);
-  opacity: 0.72;
-  transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .task-note-input::placeholder {
   color: var(--text-secondary);
-}
-
-.task-note-input:hover {
-  opacity: 0.95;
-  border-color: var(--border-subtle);
+  opacity: 0.75;
 }
 
 .task-note-input:focus {
   outline: none;
-  opacity: 1;
+}
+
+.active-task-check-btn {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.4;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, transform 0.12s ease;
+}
+
+.active-task-check-btn .material-symbols-outlined {
+  font-size: 19px;
+}
+
+.active-task-check-btn.is-ready {
+  opacity: 0.95;
+  border-color: var(--station-active-accent);
+  color: var(--station-active-accent);
+}
+
+.active-task-check-btn.is-ready:hover {
+  background-color: var(--station-active-bg);
+  color: var(--text-primary);
+}
+
+.active-task-check-btn:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.active-task-check-btn:disabled {
+  cursor: default;
+}
+
+.active-task-meta {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  min-height: 1.1em;
+  text-align: center;
+}
+
+/* ==========================================================================
+   4B. RIGHT COLUMN — TWITCH-CHAT STYLE TASKS PANEL (100% Dynamic Colors)
+   ========================================================================== */
+
+.tasks-panel {
+  width: 100%;
+  height: min(560px, 76vh);
+  display: flex;
+  flex-direction: column;
   background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+}
+
+.tasks-panel[hidden] {
+  display: none;
+}
+
+.tasks-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tasks-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tasks-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.tasks-tab-btn:hover {
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.tasks-tab-btn.is-active {
+  background-color: var(--bg-input);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.tasks-tab-count {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--bg-card-hover);
+  color: var(--text-secondary);
+}
+
+.tasks-tab-btn.is-active .tasks-tab-count {
+  background-color: var(--station-active-bg);
+  color: var(--station-active-accent);
+}
+
+.tasks-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tasks-mini-icon-btn {
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.tasks-mini-icon-btn:hover {
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.tasks-mini-icon-btn.is-active {
+  background-color: var(--station-active-bg);
+  border-color: var(--station-active-accent);
+  color: var(--station-active-accent);
+}
+
+.tasks-mini-icon-btn .material-symbols-outlined {
+  font-size: 20px;
+}
+
+@keyframes tasks-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.tasks-mini-icon-btn.is-spinning .material-symbols-outlined {
+  animation: tasks-spin 0.9s linear infinite;
+}
+
+.tasks-status-bar {
+  padding: 6px 14px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+}
+
+.tasks-status-bar:empty {
+  display: none;
+}
+
+.tasks-status-bar.is-ok {
+  color: var(--station-active-accent);
+}
+
+.tasks-status-bar.is-error {
+  color: var(--btn-auto-border);
+}
+
+/* Scrollable Twitch-chat style feed */
+.tasks-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bg-card-hover) transparent;
+}
+
+.tasks-feed::-webkit-scrollbar {
+  width: 6px;
+}
+
+.tasks-feed::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tasks-feed::-webkit-scrollbar-thumb {
+  background-color: var(--bg-card-hover);
+  border-radius: 999px;
+}
+
+.tasks-chat-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.task-chat-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.task-chat-row:hover {
+  background-color: var(--bg-card-hover);
+}
+
+.task-chat-row.is-selected {
+  background-color: var(--station-active-bg);
+  border-color: var(--station-active-accent);
+}
+
+.task-chat-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 38px 8px 10px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1.38;
+}
+
+.task-chat-row.is-completed .task-chat-body {
+  cursor: default;
+  opacity: 0.62;
+}
+
+.task-time-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-time-tag.is-today {
+  color: var(--station-active-accent);
+}
+
+.task-time-tag.is-future {
+  color: var(--ring-progress-focus);
+}
+
+.task-time-tag.is-overdue {
+  color: var(--btn-auto-border);
+}
+
+.task-chat-text {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.task-chat-row.is-completed .task-chat-text {
+  text-decoration: line-through;
+  color: var(--text-secondary);
+}
+
+.task-logged-pill {
+  font-size: 0.69rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--bg-input);
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* Hover-only complete / undo action (Twitch mod-action style) */
+.task-hover-actions {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.task-chat-row:hover .task-hover-actions,
+.task-chat-row:focus-within .task-hover-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.task-hover-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-input);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.task-hover-btn:hover {
+  background-color: var(--station-active-bg);
+  border-color: var(--station-active-accent);
+  color: var(--station-active-accent);
+}
+
+.task-hover-btn:active {
+  transform: scale(0.92);
+}
+
+.task-hover-btn .material-symbols-outlined {
+  font-size: 17px;
+}
+
+.tasks-empty-state {
+  margin: auto 12px;
+  text-align: center;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+
+.tasks-completed-section {
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.tasks-completed-divider {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+/* Twitch-chat style Add Task footer */
+.tasks-add-form {
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tasks-schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tasks-schedule-row[hidden] {
+  display: none;
+}
+
+.tasks-schedule-input {
+  flex: 1;
+  min-width: 0;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 0.78rem;
+  color: var(--text-primary);
+}
+
+.tasks-schedule-input:focus {
+  outline: none;
   border-color: var(--ring-progress-focus);
+}
+
+.tasks-schedule-clear-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tasks-schedule-clear-btn:hover {
+  background-color: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.tasks-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 4px 6px;
+  transition: border-color 0.2s ease;
+}
+
+.tasks-input-row:focus-within {
+  border-color: var(--ring-progress-focus);
+}
+
+.tasks-input-icon-btn {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.tasks-input-icon-btn:hover,
+.tasks-input-icon-btn.is-active {
+  color: var(--station-active-accent);
+  background-color: var(--bg-card-hover);
+}
+
+.tasks-input-icon-btn .material-symbols-outlined {
+  font-size: 19px;
+}
+
+.tasks-add-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  padding: 6px 4px;
+  font-size: 0.88rem;
+  color: var(--text-primary);
+}
+
+.tasks-add-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.72;
+}
+
+.tasks-add-input:focus {
+  outline: none;
+}
+
+.tasks-send-btn {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--station-active-accent);
+  border-radius: 8px;
+  background-color: var(--station-active-bg);
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, opacity 0.16s ease;
+}
+
+.tasks-send-btn:hover {
+  opacity: 0.92;
+}
+
+.tasks-send-btn:active {
+  transform: scale(0.92);
+}
+
+.tasks-send-btn .material-symbols-outlined {
+  font-size: 18px;
 }
 
 /* ==========================================================================
@@ -1052,7 +1586,7 @@ select {
 }
 
 .sync-status-note.is-error {
-  color: #e57373;
+  color: var(--btn-auto-border);
 }
 
 .recent-sessions-wrap {
@@ -1116,12 +1650,40 @@ select {
    6. RESPONSIVE DESIGN (Tablets & Mobile Screens)
    ========================================================================== */
 
-@media (max-width: 860px) {
+@media (hover: none) {
+  .task-hover-actions {
+    opacity: 0.85;
+    pointer-events: auto;
+  }
+}
+
+@media (max-width: 1100px) {
   .main-view {
-    grid-template-columns: 1fr;
-    padding: 72px 24px 40px;
+    grid-template-columns: 1fr 1fr;
+    max-width: 980px;
+    padding: 72px 28px 40px;
     gap: 32px;
+  }
+
+  .tasks-panel {
+    grid-column: 1 / -1;
+    max-width: 680px;
+    height: 420px;
+  }
+}
+
+@media (max-width: 860px) {
+  .main-view,
+  .main-view.tasks-hidden {
+    grid-template-columns: 1fr;
+    padding: 72px 20px 40px;
+    gap: 28px;
     align-content: center;
+  }
+
+  .tasks-panel {
+    grid-column: auto;
+    height: 400px;
   }
 
   .artwork-image {
