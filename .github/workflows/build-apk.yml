@@ -1,0 +1,89 @@
+name: Build Android APK (Capacitor)
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "android-apk"
+  cancel-in-progress: true
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Auto-scan assets/img/ and build images.json
+        run: |
+          if [ -f scripts/scan-images.py ]; then
+            python3 scripts/scan-images.py
+          fi
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java 21 (required by Capacitor 8)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Prepare clean web bundle for Capacitor
+        run: |
+          mkdir -p _cap_build/www
+          cp *.html *.css *.js _cap_build/www/ 2>/dev/null || true
+          if [ -d assets ]; then
+            cp -r assets _cap_build/www/
+          fi
+
+      - name: Initialize Capacitor 8 and add Android platform
+        working-directory: _cap_build
+        run: |
+          npm init -y
+          npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
+          python3 -c '
+          import json
+          cfg = {
+              "appId": "io.github.r10hu.pomodoro",
+              "appName": "Pomodoro",
+              "webDir": "www",
+              "server": {"androidScheme": "https"},
+              "android": {"allowMixedContent": True},
+          }
+          with open("capacitor.config.json", "w", encoding="utf-8") as f:
+              json.dump(cfg, f, indent=2)
+          '
+          npx cap telemetry off || true
+          npx cap add android
+          npx cap sync android
+
+      - name: Accept Android SDK licenses and build Debug APK
+        working-directory: _cap_build/android
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Package Pomodoro.apk
+        run: |
+          mkdir -p apk_out
+          cp _cap_build/android/app/build/outputs/apk/debug/app-debug.apk apk_out/Pomodoro.apk
+
+      - name: Upload Pomodoro.apk artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pomodoro-Android-APK
+          path: apk_out/Pomodoro.apk
+          retention-days: 30
