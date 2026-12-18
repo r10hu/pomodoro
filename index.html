@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
 
   <!-- Main Stylesheet (Color scheme variables are right at the top of styles.css) -->
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=8">
 
   <!-- Modular App Scripts (order matters: config -> theme -> audio -> timer -> sheets -> tasks -> app) -->
   <script defer src="config.js?v=5"></script>
@@ -17,7 +17,7 @@
   <script defer src="audio.js?v=5"></script>
   <script defer src="timer.js?v=5"></script>
   <script defer src="sheets.js?v=7"></script>
-  <script defer src="tasks.js?v=7"></script>
+  <script defer src="tasks.js?v=8"></script>
   <script defer src="app.js?v=5"></script>
 </head>
 <body>
@@ -218,30 +218,136 @@
 
       <!-- Twitch-chat style Add Task footer -->
       <form id="tasks-add-form" class="tasks-add-form" autocomplete="off">
-        <div id="tasks-schedule-row" class="tasks-schedule-row" hidden>
-          <input
-            type="date"
-            id="tasks-add-date"
-            class="tasks-schedule-input"
-            aria-label="Schedule date"
-            title="Scheduled date (optional)"
-          >
-          <input
-            type="time"
-            id="tasks-add-time"
-            class="tasks-schedule-input"
-            aria-label="Schedule time"
-            title="Scheduled time (optional)"
-          >
+        <!-- Subtle staged schedule preview before pressing Enter -->
+        <div id="tasks-schedule-chip" class="tasks-schedule-chip" hidden>
+          <span id="tasks-schedule-chip-text" class="tasks-schedule-chip-text"></span>
           <button
             type="button"
-            id="tasks-clear-schedule-btn"
-            class="tasks-schedule-clear-btn"
-            title="Clear schedule"
-            aria-label="Clear schedule"
+            id="tasks-schedule-chip-clear"
+            class="tasks-schedule-chip-clear"
+            title="Remove schedule"
+            aria-label="Remove schedule"
           >
             &times;
           </button>
+        </div>
+
+        <!-- Custom Medium Date (YYYY-MM-DD) + 24h Scrollwheel Time Popover -->
+        <div
+          id="tasks-schedule-row"
+          class="tasks-schedule-popover"
+          role="dialog"
+          aria-label="Pick schedule date and 24-hour time"
+          hidden
+        >
+          <div class="sched-top-bar">
+            <span id="sched-preview-label" class="sched-preview-label">No schedule</span>
+            <div class="sched-top-actions">
+              <button
+                type="button"
+                id="tasks-clear-schedule-btn"
+                class="sched-text-btn"
+                title="Clear date and time"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                id="tasks-done-schedule-btn"
+                class="sched-text-btn sched-text-btn-accent"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+
+          <div class="sched-body">
+            <!-- Left: Medium Date Selector (YYYY-MM-DD + Calendar Grid) -->
+            <div class="sched-date-col">
+              <div class="sched-date-input-row">
+                <input
+                  type="text"
+                  id="tasks-add-date"
+                  class="sched-ymd-input"
+                  placeholder="YYYY-MM-DD"
+                  maxlength="10"
+                  inputmode="numeric"
+                  spellcheck="false"
+                  aria-label="Date in YYYY-MM-DD format"
+                >
+                <div class="sched-quick-dates">
+                  <button type="button" id="sched-quick-today" class="sched-chip-btn">Today</button>
+                  <button type="button" id="sched-quick-tmrw" class="sched-chip-btn">Tmrw</button>
+                </div>
+              </div>
+
+              <div class="sched-cal-header">
+                <button
+                  type="button"
+                  id="sched-cal-prev"
+                  class="sched-cal-nav-btn"
+                  aria-label="Previous month"
+                  title="Previous month"
+                >
+                  <span class="material-symbols-outlined">chevron_left</span>
+                </button>
+                <span id="sched-cal-month-label" class="sched-cal-month-label">2026-12</span>
+                <button
+                  type="button"
+                  id="sched-cal-next"
+                  class="sched-cal-nav-btn"
+                  aria-label="Next month"
+                  title="Next month"
+                >
+                  <span class="material-symbols-outlined">chevron_right</span>
+                </button>
+              </div>
+
+              <div class="sched-cal-weekdays" aria-hidden="true">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div id="sched-cal-grid" class="sched-cal-grid" role="grid" aria-label="Calendar days"></div>
+            </div>
+
+            <!-- Right: 24-Hour Scrollwheel Time Selector -->
+            <div class="sched-time-col">
+              <div class="sched-time-header">
+                <span class="sched-time-title">24h Time</span>
+                <button
+                  type="button"
+                  id="sched-time-toggle-btn"
+                  class="sched-chip-btn"
+                  title="Toggle time on or off"
+                >
+                  Off
+                </button>
+              </div>
+
+              <input type="hidden" id="tasks-add-time" value="">
+
+              <div id="sched-wheels-wrap" class="sched-wheels-wrap is-inactive">
+                <div class="sched-wheel-band" aria-hidden="true"></div>
+                <div
+                  id="sched-wheel-hours"
+                  class="sched-wheel"
+                  role="listbox"
+                  aria-label="Hours 00 to 23"
+                ></div>
+                <span class="sched-wheel-colon" aria-hidden="true">:</span>
+                <div
+                  id="sched-wheel-mins"
+                  class="sched-wheel"
+                  role="listbox"
+                  aria-label="Minutes 00 to 59"
+                ></div>
+              </div>
+
+              <div class="sched-wheel-labels" aria-hidden="true">
+                <span>HR</span>
+                <span>MIN</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="tasks-input-row">
