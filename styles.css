@@ -280,7 +280,7 @@ select {
   stroke: var(--ring-progress-focus);
   stroke-width: 24;
   stroke-linecap: butt;
-  transition: stroke 0.3s ease;
+  transition: stroke 0.3s ease, opacity 0.25s ease;
 }
 
 .timer-column.is-break .ring-progress {
@@ -321,6 +321,47 @@ select {
   color: var(--text-secondary);
   opacity: 0.72;
   transition: opacity 0.25s ease, color 0.3s ease;
+}
+
+/* Gentle breathing animation while the timer is paused mid-session */
+@keyframes timer-breathe-ring {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.028);
+  }
+}
+
+@keyframes timer-breathe-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.54;
+  }
+}
+
+.timer-column.is-paused-midway .timer-ring-wrapper {
+  animation: timer-breathe-ring 3.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.timer-column.is-paused-midway .ring-progress,
+.timer-column.is-paused-midway .timer-display,
+.timer-column.is-paused-midway .timer-status-pill {
+  animation: timer-breathe-fade 3.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer-column.is-paused-midway .timer-ring-wrapper,
+  .timer-column.is-paused-midway .ring-progress,
+  .timer-column.is-paused-midway .timer-display,
+  .timer-column.is-paused-midway .timer-status-pill {
+    animation: none;
+  }
 }
 
 /* Subtle hover-only secondary controls (Reset / Skip / Log Now) beneath the ring */
