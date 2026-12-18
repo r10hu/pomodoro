@@ -2,12 +2,12 @@
    GOOGLE TASKS & STUDY MISC MODULE (tasks.js)
    ==========================================================================
    Handles:
-   - Twitch-chat style right-side task panel (static, calm, dynamic-theme safe)
-   - Pending & future tasks with scheduled date/time display
+   - Top-left minimal Twitch-chat style task overlay (borderless, calm)
+   - Format: Today / Tomorrow / Pending / Date with contrasting pastel labels
    - "Tasks" vs "Misc" (quick study distractions/ideas) list switcher
-   - Toggle button to reveal Completed tasks (and restore if clicked)
+   - Toggle button to reveal Completed tasks (and undo/restore on click)
    - Hover-to-complete action on every task row
-   - Active "Working on..." task bar under the timer with a Check button
+   - Active "Working on..." bar under the timer with a Check button
    - Two-way sync with Google Tasks via the user's private Apps Script
    - Automatic fallback to browser localStorage when offline or not synced yet
    - Appends clean time logs (⏱️ Logged: Xm (N Pomodoros)) to task notes
@@ -66,6 +66,12 @@
     };
   }
 
+  function formatShortDate(ymd) {
+    const parts = ymd.split("-").map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  }
+
   function formatTime12h(hhmm) {
     if (!hhmm || !hhmm.includes(":")) return "";
     const [hStr, mStr] = hhmm.split(":");
@@ -77,42 +83,71 @@
     return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
   }
 
+  // Strict Today / Tomorrow / Pending / Date format
   function formatScheduleBadge(dueYmd, timeStr) {
-    if (!dueYmd && !timeStr) {
-      return { text: "", kind: "none" };
-    }
-
     const today = getTodayYmd();
     const tomorrow = addDaysYmd(today, 1);
     const formattedTime = timeStr ? formatTime12h(timeStr) : "";
 
+    // Scheduled time only (no explicit date) -> Today <time>
     if (!dueYmd && formattedTime) {
-      return { text: formattedTime, kind: "today" };
+      return {
+        text: `Today ${formattedTime}`,
+        kind: "today",
+        tooltip: `Scheduled today at ${formattedTime}`,
+        sortRank: 0,
+      };
     }
 
-    let dateLabel = dueYmd;
-    let kind = "future";
+    // No due date -> Pending
+    if (!dueYmd) {
+      return {
+        text: "Pending",
+        kind: "pending",
+        tooltip: "Pending task",
+        sortRank: 2,
+      };
+    }
 
+    // Past due date -> Pending (overdue pastel rose)
     if (dueYmd < today) {
-      const parts = dueYmd.split("-").map(Number);
-      const d = new Date(parts[0], parts[1] - 1, parts[2]);
-      dateLabel = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-      kind = "overdue";
-    } else if (dueYmd === today) {
-      dateLabel = formattedTime ? "" : "Today";
-      kind = "today";
-    } else if (dueYmd === tomorrow) {
-      dateLabel = "Tmrw";
-      kind = "future";
-    } else {
-      const parts = dueYmd.split("-").map(Number);
-      const d = new Date(parts[0], parts[1] - 1, parts[2]);
-      dateLabel = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-      kind = "future";
+      const origDate = formatShortDate(dueYmd);
+      return {
+        text: formattedTime ? `Pending ${formattedTime}` : "Pending",
+        kind: "overdue",
+        tooltip: `Pending (was due ${origDate}${formattedTime ? " " + formattedTime : ""})`,
+        sortRank: 2,
+      };
     }
 
-    const combined = [dateLabel, formattedTime].filter(Boolean).join(" · ");
-    return { text: combined, kind };
+    // Today
+    if (dueYmd === today) {
+      return {
+        text: formattedTime ? `Today ${formattedTime}` : "Today",
+        kind: "today",
+        tooltip: formattedTime ? `Today at ${formattedTime}` : "Due today",
+        sortRank: 0,
+      };
+    }
+
+    // Tomorrow
+    if (dueYmd === tomorrow) {
+      return {
+        text: formattedTime ? `Tomorrow ${formattedTime}` : "Tomorrow",
+        kind: "tomorrow",
+        tooltip: formattedTime ? `Tomorrow at ${formattedTime}` : "Due tomorrow",
+        sortRank: 1,
+      };
+    }
+
+    // Future date (e.g., Dec 24)
+    const shortDate = formatShortDate(dueYmd);
+    return {
+      text: formattedTime ? `${shortDate} ${formattedTime}` : shortDate,
+      kind: "date",
+      tooltip: `Scheduled for ${shortDate}${formattedTime ? " at " + formattedTime : ""}`,
+      sortRank: 3,
+    };
   }
 
   function mergeNotesWithLoggedTime(existingNotes, addedMinutes, incrementCount = 1) {
@@ -158,12 +193,12 @@
     };
   }
 
+  // Sort strictly in Today -> Tomorrow -> Pending -> Date order
   function sortPendingTasks(tasks) {
     return tasks.slice().sort((a, b) => {
-      const aHasDate = Boolean(a.dueYmd || a.time);
-      const bHasDate = Boolean(b.dueYmd || b.time);
-      if (aHasDate && !bHasDate) return -1;
-      if (!aHasDate && bHasDate) return 1;
+      const sa = formatScheduleBadge(a.dueYmd, a.time);
+      const sb = formatScheduleBadge(b.dueYmd, b.time);
+      if (sa.sortRank !== sb.sortRank) return sa.sortRank - sb.sortRank;
 
       const aKey = `${a.dueYmd || "9999-99-99"} ${a.time || "99:99"}`;
       const bKey = `${b.dueYmd || "9999-99-99"} ${b.time || "99:99"}`;
@@ -185,6 +220,7 @@
       this.active = this._loadActiveTask();
       this.el = {};
       this._refreshTimer = null;
+      this._statusTimeout = null;
     }
 
     // ----------------------------------------------------------------------
@@ -290,7 +326,6 @@
         this.el.activeInput.value = this.active.title || "";
         this.el.activeInput.addEventListener("input", () => {
           const val = this.el.activeInput.value;
-          // If the user manually edits the text to something else, unlink from previous task ID
           if (this.active.taskId && val.trim() !== this.active.title.trim()) {
             this.active.taskId = "";
             this.active.listId = "";
@@ -324,7 +359,9 @@
 
       // Refresh / Sync button
       if (this.el.refreshBtn) {
-        this.el.refreshBtn.addEventListener("click", () => this.syncFromGoogle({ userInitiated: true }));
+        this.el.refreshBtn.addEventListener("click", () =>
+          this.syncFromGoogle({ userInitiated: true })
+        );
       }
 
       // Schedule date/time toggle inside add bar
@@ -365,8 +402,6 @@
       // Auto-sync from Google Tasks on load if configured
       if (this.sheets && this.sheets.isConfigured()) {
         this.syncFromGoogle({ userInitiated: false });
-      } else {
-        this._setStatus("Local mode · Connect Google Sync in Settings to sync Google Tasks");
       }
 
       // Gentle background refresh every 3 minutes while page is visible
@@ -381,17 +416,27 @@
       this.currentTab = tab === "misc" ? "misc" : "main";
       if (this.el.addInput) {
         this.el.addInput.placeholder =
-          this.currentTab === "misc" ? "Quick misc task while studying..." : "Add a task...";
+          this.currentTab === "misc" ? "Add a misc note..." : "Add a task...";
       }
       this.render();
     }
 
-    _setStatus(message, tone = "neutral") {
+    _setStatus(message, tone = "neutral", autoClearMs = 0) {
       if (!this.el.statusBar) return;
+      window.clearTimeout(this._statusTimeout);
       this.el.statusBar.textContent = message || "";
       this.el.statusBar.classList.remove("is-ok", "is-error");
       if (tone === "ok") this.el.statusBar.classList.add("is-ok");
       if (tone === "error") this.el.statusBar.classList.add("is-error");
+
+      if (message && autoClearMs > 0) {
+        this._statusTimeout = window.setTimeout(() => {
+          if (this.el.statusBar) {
+            this.el.statusBar.textContent = "";
+            this.el.statusBar.classList.remove("is-ok", "is-error");
+          }
+        }, autoClearMs);
+      }
     }
 
     _setMeta(message) {
@@ -412,17 +457,14 @@
       if (this.isSyncing) return;
       if (!this.sheets || !this.sheets.isConfigured()) {
         if (userInitiated) {
-          this._setStatus(
-            "Open Settings -> Google Sync to connect your private Apps Script first.",
-            "error"
-          );
+          this._setStatus("Connect Google Sync in Settings first.", "error", 4500);
         }
         return;
       }
 
       this.isSyncing = true;
       if (this.el.refreshBtn) this.el.refreshBtn.classList.add("is-spinning");
-      this._setStatus("Syncing with Google Tasks...");
+      if (userInitiated) this._setStatus("Syncing...");
 
       try {
         const res = await this.sheets.post("tasks_list", {});
@@ -431,13 +473,18 @@
         if (res.miscListId) this.listIds.misc = res.miscListId;
 
         const googleMain = (Array.isArray(res.main) ? res.main : []).map((t) =>
-          normalizeTask(Object.assign({}, t, { source: "google", listId: res.mainListId || "@default" }), "main")
+          normalizeTask(
+            Object.assign({}, t, { source: "google", listId: res.mainListId || "@default" }),
+            "main"
+          )
         );
         const googleMisc = (Array.isArray(res.misc) ? res.misc : []).map((t) =>
-          normalizeTask(Object.assign({}, t, { source: "google", listId: res.miscListId || "" }), "misc")
+          normalizeTask(
+            Object.assign({}, t, { source: "google", listId: res.miscListId || "" }),
+            "misc"
+          )
         );
 
-        // Keep any unsynced local-only tasks alongside Google Tasks so nothing is lost
         const localMain = this.data.main.filter((t) => t.source === "local");
         const localMisc = this.data.misc.filter((t) => t.source === "local");
 
@@ -446,10 +493,13 @@
         this._saveLocalTasks();
         this.render();
 
-        const nowLabel = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        this._setStatus(`Google Tasks synced · ${nowLabel}`, "ok");
+        if (userInitiated) {
+          this._setStatus("Synced with Google Tasks ✓", "ok", 2500);
+        } else {
+          this._setStatus("");
+        }
       } catch (err) {
-        this._setStatus(err.message || "Google Tasks sync failed.", "error");
+        this._setStatus(err.message || "Google Tasks sync failed.", "error", 6000);
       } finally {
         this.isSyncing = false;
         if (this.el.refreshBtn) this.el.refreshBtn.classList.remove("is-spinning");
@@ -466,7 +516,6 @@
       const bucket = this.currentTab;
       const notes = time ? `[⏰ ${time}]` : "";
 
-      // Clear input immediately for snappy Twitch-chat feel
       this.el.addInput.value = "";
       if (this.el.addTime) this.el.addTime.value = "";
       if (this.el.scheduleRow && !this.el.scheduleRow.hidden) {
@@ -478,7 +527,7 @@
       }
 
       if (this.sheets && this.sheets.isConfigured()) {
-        this._setStatus(`Adding to Google Tasks (${bucket === "misc" ? "Misc" : "Tasks"})...`);
+        this._setStatus("Adding...");
         try {
           const res = await this.sheets.post("tasks_add", {
             bucket,
@@ -498,17 +547,17 @@
           this.data[bucket].unshift(created);
           this._saveLocalTasks();
           this.render();
-          this._setStatus("Added to Google Tasks ✓", "ok");
+          this._setStatus("Added ✓", "ok", 2000);
           return;
         } catch (err) {
           this._setStatus(
-            `${err.message || "Sync failed"} — saved locally instead.`,
-            "error"
+            `${err.message || "Sync failed"} — saved locally.`,
+            "error",
+            4500
           );
         }
       }
 
-      // Local fallback
       const localTask = normalizeTask(
         {
           id: makeLocalId(),
@@ -531,12 +580,11 @@
       const nextStatus = task.status === "completed" ? "needsAction" : "completed";
       const prevStatus = task.status;
 
-      // Optimistic UI update
       task.status = nextStatus;
       task.completedAt = nextStatus === "completed" ? new Date().toISOString() : "";
 
       if (nextStatus === "completed" && this.active.taskId === task.id) {
-        this.clearActiveTask("Task completed ✓");
+        this.clearActiveTask("Completed ✓");
       }
 
       this._saveLocalTasks();
@@ -550,15 +598,15 @@
             completed: nextStatus === "completed",
           });
           this._setStatus(
-            nextStatus === "completed" ? "Marked completed in Google Tasks ✓" : "Restored to pending ✓",
-            "ok"
+            nextStatus === "completed" ? "Completed ✓" : "Restored ✓",
+            "ok",
+            2000
           );
         } catch (err) {
-          // Revert on error so UI stays honest
           task.status = prevStatus;
           this._saveLocalTasks();
           this.render();
-          this._setStatus(err.message || "Could not update Google Task.", "error");
+          this._setStatus(err.message || "Could not update Google Task.", "error", 4500);
         }
       }
     }
@@ -592,12 +640,8 @@
 
     async completeActiveTask() {
       const typed = this.getCurrentTaskTitle();
-      if (!typed) {
-        this._setMeta("Pick or type a task first");
-        return;
-      }
+      if (!typed) return;
 
-      // If linked to an existing task in Main or Misc, mark that task completed
       if (this.active.taskId) {
         const list = this.data[this.active.bucket] || [];
         const found = list.find((t) => t.id === this.active.taskId);
@@ -611,7 +655,6 @@
         }
       }
 
-      // Otherwise, log the freeform "Working on" text as a completed task!
       const localDone = normalizeTask(
         {
           id: makeLocalId(),
@@ -642,7 +685,7 @@
           );
           this.data[this.currentTab].unshift(created);
           this._saveLocalTasks();
-          this.clearActiveTask("Completed & saved to Google Tasks ✓");
+          this.clearActiveTask("Completed ✓");
           this.render();
           return;
         } catch (_err) {
@@ -676,8 +719,7 @@
             const parts = [];
             const sched = formatScheduleBadge(found.dueYmd, found.time);
             if (sched.text) parts.push(sched.text);
-            if (found.loggedMinutes > 0) parts.push(`⏱ ${found.loggedMinutes}m logged`);
-            parts.push(found.bucket === "misc" ? "Misc" : "Linked to Task");
+            if (found.loggedMinutes > 0) parts.push(`⏱ ${found.loggedMinutes}m`);
             this.el.activeMeta.textContent = parts.join(" · ");
             return;
           }
@@ -701,18 +743,19 @@
       if (isDone) li.classList.add("is-completed");
       if (!isDone && task.id === this.active.taskId) li.classList.add("is-selected");
 
-      // Main clickable body (selects as active "Working on" task)
+      const sched = formatScheduleBadge(task.dueYmd, task.time);
+
+      // Twitch-chat inline message button: <BoldPastelTag> <Task Title>
       const mainBtn = document.createElement("button");
       mainBtn.type = "button";
       mainBtn.className = "task-chat-body";
       mainBtn.title = isDone
         ? "Completed task"
-        : "Click to work on this task in the Pomodoro timer";
+        : `${sched.tooltip} · Click to focus on this task`;
 
-      const sched = formatScheduleBadge(task.dueYmd, task.time);
       const tag = document.createElement("span");
       tag.className = `task-time-tag is-${sched.kind}`;
-      tag.textContent = sched.text || (task.bucket === "misc" ? "misc" : "•");
+      tag.textContent = sched.text;
       mainBtn.appendChild(tag);
 
       const textWrap = document.createElement("span");
@@ -723,7 +766,7 @@
       if (task.loggedMinutes > 0) {
         const logPill = document.createElement("span");
         logPill.className = "task-logged-pill";
-        logPill.textContent = `${task.loggedMinutes}m`;
+        logPill.textContent = `· ${task.loggedMinutes}m`;
         logPill.title = `Logged ${task.loggedMinutes} min (${task.loggedCount} Pomodoro${task.loggedCount === 1 ? "" : "s"})`;
         mainBtn.appendChild(logPill);
       }
@@ -732,7 +775,7 @@
         mainBtn.addEventListener("click", () => this.selectActiveTask(task));
       }
 
-      // Hover action button (Mark completed / Restore)
+      // Hover-only borderless complete / undo icon
       const actionsWrap = document.createElement("div");
       actionsWrap.className = "task-hover-actions";
 
@@ -796,8 +839,8 @@
         this.el.emptyState.hidden = pending.length > 0;
         this.el.emptyState.textContent =
           this.currentTab === "misc"
-            ? "No misc notes yet. Jot quick study distractions below."
-            : "All clear! Add a task below or sync Google Tasks.";
+            ? "No misc notes · hover to add"
+            : "No pending tasks · hover to add";
       }
 
       if (this.el.completedSection && this.el.completedList && this.el.completedCount) {

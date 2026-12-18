@@ -41,6 +41,13 @@
   --btn-manual-border: #7d4da8;     /* Manual button outline color */
   --btn-mode-text: #f5f2f7;         /* Text color inside Auto / Manual buttons */
 
+  /* Contrasting Pastel Date Labels (Twitch-Style Tasks on Dark UI) */
+  --tag-today: #98e6c3;             /* Pastel mint */
+  --tag-tomorrow: #9ecbff;          /* Pastel sky */
+  --tag-pending: #f7c894;           /* Pastel peach */
+  --tag-overdue: #f7a1ad;           /* Pastel rose */
+  --tag-date: #cbb8ff;              /* Pastel lavender */
+
   /* Soft Shadows */
   --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.24);
 }
@@ -80,6 +87,13 @@
   --btn-manual-bg: #653c8c;         /* Manual button fill color */
   --btn-manual-border: #895ab5;     /* Manual button outline color */
   --btn-mode-text: #ffffff;         /* Text color inside Auto / Manual buttons */
+
+  /* Contrasting Pastel Date Labels (Twitch-Style Tasks on Light UI) */
+  --tag-today: #1c7c5c;             /* Deep sage-mint */
+  --tag-tomorrow: #2b63a8;          /* Deep periwinkle-sky */
+  --tag-pending: #a8621d;           /* Deep warm peach-amber */
+  --tag-overdue: #b83d52;           /* Deep rose-coral */
+  --tag-date: #6f4ca8;              /* Deep lavender-plum */
 
   /* Soft Shadows */
   --shadow-card: 0 8px 24px rgba(24, 38, 42, 0.08);
@@ -180,20 +194,13 @@ select {
 .main-view {
   min-height: 100vh;
   width: 100%;
-  max-width: 1440px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 64px 32px 40px;
+  padding: 48px 40px;
   display: grid;
-  grid-template-columns: minmax(220px, 0.95fr) minmax(300px, 1.05fr) minmax(290px, 360px);
+  grid-template-columns: 1fr 1fr;
   align-items: center;
   justify-items: center;
-  gap: 36px;
-  transition: max-width 0.25s ease;
-}
-
-.main-view.tasks-hidden {
-  max-width: 1200px;
-  grid-template-columns: 1fr 1fr;
   gap: 48px;
 }
 
@@ -393,109 +400,109 @@ select {
 
 .subtle-pill-btn {
   background: transparent;
-  border: 1px solid var(--border-subtle);
+  border: none;
   color: var(--text-secondary);
-  padding: 6px 14px;
+  padding: 5px 12px;
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  opacity: 0.78;
+  transition: opacity 0.18s ease, color 0.18s ease;
 }
 
 .subtle-pill-btn:hover {
-  background-color: var(--bg-card);
+  opacity: 1;
   color: var(--text-primary);
-  border-color: transparent;
 }
 
 .subtle-pill-btn-accent {
-  border-color: var(--station-active-accent);
-  color: var(--text-primary);
+  color: var(--tag-today);
 }
 
 .subtle-pill-btn-accent:hover {
-  background-color: var(--station-active-bg);
+  color: var(--text-primary);
 }
 
-/* Active "Working On" Task Bar under the timer */
+/* Active "Working On" Task Bar under the timer (Borderless Minimal) */
 .task-note-wrap {
-  margin-top: 16px;
-  width: min(330px, 82vw);
+  margin-top: 10px;
+  width: min(320px, 80vw);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .active-task-bar {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 6px 4px 14px;
-  border-radius: 999px;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  transition: border-color 0.2s ease, background-color 0.3s ease;
-}
-
-.active-task-bar:focus-within {
-  border-color: var(--ring-progress-focus);
+  justify-content: center;
+  gap: 4px;
+  padding: 2px 6px;
+  background: transparent;
+  border: none;
 }
 
 .task-note-input {
   flex: 1;
   min-width: 0;
+  text-align: center;
   background: transparent;
   border: none;
   padding: 6px 4px;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   color: var(--text-primary);
+  opacity: 0.72;
+  transition: opacity 0.2s ease, color 0.2s ease;
 }
 
 .task-note-input::placeholder {
   color: var(--text-secondary);
-  opacity: 0.75;
+  opacity: 0.65;
 }
 
+.task-note-input:hover,
 .task-note-input:focus {
   outline: none;
+  opacity: 1;
 }
 
 .active-task-check-btn {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
-  border-radius: 50%;
-  border: 1px solid var(--border-subtle);
+  border: none;
+  border-radius: 8px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--tag-today);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  opacity: 0.4;
-  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, transform 0.12s ease;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+
+.active-task-bar:hover .active-task-check-btn.is-ready,
+.active-task-bar:focus-within .active-task-check-btn.is-ready {
+  opacity: 0.9;
+  pointer-events: auto;
+}
+
+.active-task-check-btn.is-ready:hover {
+  opacity: 1;
+  color: var(--text-primary);
 }
 
 .active-task-check-btn .material-symbols-outlined {
   font-size: 19px;
 }
 
-.active-task-check-btn.is-ready {
-  opacity: 0.95;
-  border-color: var(--station-active-accent);
-  color: var(--station-active-accent);
-}
-
-.active-task-check-btn.is-ready:hover {
-  background-color: var(--station-active-bg);
-  color: var(--text-primary);
-}
-
 .active-task-check-btn:active:not(:disabled) {
-  transform: scale(0.92);
+  transform: scale(0.9);
 }
 
 .active-task-check-btn:disabled {
@@ -503,86 +510,104 @@ select {
 }
 
 .active-task-meta {
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   color: var(--text-secondary);
-  min-height: 1.1em;
+  opacity: 0.7;
+  min-height: 1.05em;
   text-align: center;
 }
 
 /* ==========================================================================
-   4B. RIGHT COLUMN — TWITCH-CHAT STYLE TASKS PANEL (100% Dynamic Colors)
+   4B. TOP-LEFT FLOATING MINIMAL TWITCH-STYLE TASKS OVERLAY
+   ==========================================================================
+   Completely borderless & transparent. Only the clean task lines show at
+   rest; tabs, completed toggle, sync, add-task input, and row checkmarks
+   reveal smoothly on hover / focus with zero borders.
    ========================================================================== */
 
 .tasks-panel {
-  width: 100%;
-  height: min(560px, 76vh);
+  position: fixed;
+  top: 20px;
+  left: 24px;
+  width: min(335px, 28vw);
+  max-height: 44vh;
+  z-index: 15;
   display: flex;
   flex-direction: column;
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 20px;
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+  transition: color 0.3s ease;
 }
 
 .tasks-panel[hidden] {
   display: none;
 }
 
+/* Header controls: hidden at rest, gently appear on hover/focus (no border) */
 .tasks-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 14px 10px;
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 2px 6px;
+  border: none;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.tasks-panel:hover .tasks-panel-header,
+.tasks-panel:focus-within .tasks-panel-header {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .tasks-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
 }
 
 .tasks-tab-btn {
   display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 0;
+  border: none;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 0.86rem;
+  font-size: 0.78rem;
   font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  opacity: 0.65;
+  transition: opacity 0.16s ease, color 0.16s ease;
 }
 
 .tasks-tab-btn:hover {
-  background-color: var(--bg-card-hover);
+  opacity: 1;
   color: var(--text-primary);
 }
 
 .tasks-tab-btn.is-active {
-  background-color: var(--bg-input);
-  border-color: var(--border-subtle);
+  opacity: 1;
   color: var(--text-primary);
 }
 
 .tasks-tab-count {
   font-size: 0.72rem;
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background-color: var(--bg-card-hover);
   color: var(--text-secondary);
+  background: transparent;
+  padding: 0;
 }
 
 .tasks-tab-btn.is-active .tasks-tab-count {
-  background-color: var(--station-active-bg);
-  color: var(--station-active-accent);
+  color: var(--tag-today);
 }
 
 .tasks-header-actions {
@@ -592,32 +617,31 @@ select {
 }
 
 .tasks-mini-icon-btn {
-  width: 32px;
-  height: 32px;
-  border: 1px solid transparent;
-  border-radius: 9px;
+  width: 26px;
+  height: 26px;
+  border: none;
   background: transparent;
   color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  opacity: 0.72;
+  transition: opacity 0.16s ease, color 0.16s ease;
 }
 
 .tasks-mini-icon-btn:hover {
-  background-color: var(--bg-card-hover);
+  opacity: 1;
   color: var(--text-primary);
 }
 
 .tasks-mini-icon-btn.is-active {
-  background-color: var(--station-active-bg);
-  border-color: var(--station-active-accent);
-  color: var(--station-active-accent);
+  opacity: 1;
+  color: var(--tag-today);
 }
 
 .tasks-mini-icon-btn .material-symbols-outlined {
-  font-size: 20px;
+  font-size: 18px;
 }
 
 @keyframes tasks-spin {
@@ -630,13 +654,11 @@ select {
 }
 
 .tasks-status-bar {
-  padding: 6px 14px;
-  font-size: 0.74rem;
+  padding: 0 2px 4px;
+  font-size: 0.72rem;
   color: var(--text-secondary);
-  border-bottom: 1px solid var(--border-subtle);
-  min-height: 26px;
-  display: flex;
-  align-items: center;
+  border: none;
+  background: transparent;
 }
 
 .tasks-status-bar:empty {
@@ -644,28 +666,32 @@ select {
 }
 
 .tasks-status-bar.is-ok {
-  color: var(--station-active-accent);
+  color: var(--tag-today);
 }
 
 .tasks-status-bar.is-error {
-  color: var(--btn-auto-border);
+  color: var(--tag-overdue);
 }
 
-/* Scrollable Twitch-chat style feed */
+/* Scrollable Twitch-chat style task feed (borderless, calm) */
 .tasks-feed {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px 10px 12px;
+  padding: 2px 2px 6px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
+  scrollbar-width: none;
+}
+
+.tasks-panel:hover .tasks-feed {
   scrollbar-width: thin;
-  scrollbar-color: var(--bg-card-hover) transparent;
+  scrollbar-color: var(--border-subtle) transparent;
 }
 
 .tasks-feed::-webkit-scrollbar {
-  width: 6px;
+  width: 4px;
 }
 
 .tasks-feed::-webkit-scrollbar-track {
@@ -673,82 +699,100 @@ select {
 }
 
 .tasks-feed::-webkit-scrollbar-thumb {
-  background-color: var(--bg-card-hover);
+  background-color: transparent;
   border-radius: 999px;
+}
+
+.tasks-panel:hover .tasks-feed::-webkit-scrollbar-thumb {
+  background-color: var(--border-subtle);
 }
 
 .tasks-chat-list {
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .task-chat-row {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
+  align-items: flex-start;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  transition: opacity 0.16s ease;
 }
 
-.task-chat-row:hover {
-  background-color: var(--bg-card-hover);
-}
-
-.task-chat-row.is-selected {
-  background-color: var(--station-active-bg);
-  border-color: var(--station-active-accent);
-}
-
+/* Pure Twitch-chat inline flow: BoldPastelTag Task text */
 .task-chat-body {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 8px 38px 8px 10px;
+  display: block;
+  padding: 2px 28px 2px 2px;
   background: transparent;
   border: none;
   text-align: left;
   cursor: pointer;
-  line-height: 1.38;
+  line-height: 1.42;
+  font-size: 0.9rem;
+}
+
+.task-chat-row.is-selected .task-chat-body::before {
+  content: "•";
+  color: var(--tag-today);
+  margin-right: 6px;
+  font-weight: 700;
 }
 
 .task-chat-row.is-completed .task-chat-body {
   cursor: default;
-  opacity: 0.62;
+  opacity: 0.5;
 }
 
 .task-time-tag {
-  font-size: 0.72rem;
+  display: inline;
+  font-size: 0.88rem;
   font-weight: 700;
+  margin-right: 8px;
   letter-spacing: 0.01em;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .task-time-tag.is-today {
-  color: var(--station-active-accent);
+  color: var(--tag-today);
 }
 
-.task-time-tag.is-future {
-  color: var(--ring-progress-focus);
+.task-time-tag.is-tomorrow {
+  color: var(--tag-tomorrow);
+}
+
+.task-time-tag.is-pending {
+  color: var(--tag-pending);
 }
 
 .task-time-tag.is-overdue {
-  color: var(--btn-auto-border);
+  color: var(--tag-overdue);
+}
+
+.task-time-tag.is-date {
+  color: var(--tag-date);
 }
 
 .task-chat-text {
-  font-size: 0.88rem;
-  font-weight: 500;
+  display: inline;
+  font-size: 0.89rem;
+  font-weight: 450;
   color: var(--text-primary);
+  opacity: 0.9;
   word-break: break-word;
+  transition: opacity 0.15s ease;
+}
+
+.task-chat-row:hover .task-chat-text,
+.task-chat-row.is-selected .task-chat-text {
+  opacity: 1;
 }
 
 .task-chat-row.is-completed .task-chat-text {
@@ -757,23 +801,20 @@ select {
 }
 
 .task-logged-pill {
-  font-size: 0.69rem;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background-color: var(--bg-input);
+  display: inline;
+  font-size: 0.74rem;
+  font-weight: 500;
   color: var(--text-secondary);
+  margin-left: 6px;
+  opacity: 0.75;
   white-space: nowrap;
-  flex-shrink: 0;
-  margin-left: auto;
 }
 
-/* Hover-only complete / undo action (Twitch mod-action style) */
+/* Hover-only borderless complete / undo button */
 .task-hover-actions {
   position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 0;
+  top: 2px;
   display: flex;
   align-items: center;
   opacity: 0;
@@ -788,27 +829,24 @@ select {
 }
 
 .task-hover-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background-color: var(--bg-input);
-  color: var(--text-primary);
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+  transition: color 0.15s ease, transform 0.12s ease;
 }
 
 .task-hover-btn:hover {
-  background-color: var(--station-active-bg);
-  border-color: var(--station-active-accent);
-  color: var(--station-active-accent);
+  color: var(--tag-today);
 }
 
 .task-hover-btn:active {
-  transform: scale(0.92);
+  transform: scale(0.88);
 }
 
 .task-hover-btn .material-symbols-outlined {
@@ -816,45 +854,59 @@ select {
 }
 
 .tasks-empty-state {
-  margin: auto 12px;
-  text-align: center;
-  font-size: 0.84rem;
-  line-height: 1.5;
+  padding: 4px 2px;
+  font-size: 0.82rem;
   color: var(--text-secondary);
+  opacity: 0.45;
+  transition: opacity 0.2s ease;
+}
+
+.tasks-panel:hover .tasks-empty-state {
   opacity: 0.8;
 }
 
 .tasks-completed-section {
-  margin-top: 6px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border-subtle);
+  margin-top: 8px;
+  padding-top: 6px;
+  border: none;
 }
 
 .tasks-completed-divider {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 8px 6px;
-  font-size: 0.72rem;
+  gap: 8px;
+  padding: 0 2px 4px;
+  font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-secondary);
+  opacity: 0.65;
 }
 
-/* Twitch-chat style Add Task footer */
+/* Hover-only borderless Add Task footer */
 .tasks-add-form {
-  padding: 10px 12px 12px;
-  border-top: 1px solid var(--border-subtle);
+  padding: 6px 2px 0;
+  border: none;
+  background: transparent;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.tasks-panel:hover .tasks-add-form,
+.tasks-panel:focus-within .tasks-add-form {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .tasks-schedule-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .tasks-schedule-row[hidden] {
@@ -864,56 +916,46 @@ select {
 .tasks-schedule-input {
   flex: 1;
   min-width: 0;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 5px 8px;
-  font-size: 0.78rem;
-  color: var(--text-primary);
+  background: transparent;
+  border: none;
+  padding: 3px 2px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
 }
 
 .tasks-schedule-input:focus {
   outline: none;
-  border-color: var(--ring-progress-focus);
+  color: var(--text-primary);
 }
 
 .tasks-schedule-clear-btn {
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border: none;
-  border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  font-size: 1.1rem;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
 }
 
 .tasks-schedule-clear-btn:hover {
-  background-color: var(--bg-card-hover);
   color: var(--text-primary);
 }
 
 .tasks-input-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  background-color: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  padding: 4px 6px;
-  transition: border-color 0.2s ease;
-}
-
-.tasks-input-row:focus-within {
-  border-color: var(--ring-progress-focus);
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
 }
 
 .tasks-input-icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border: none;
-  border-radius: 8px;
   background: transparent;
   color: var(--text-secondary);
   display: inline-flex;
@@ -921,17 +963,18 @@ select {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: color 0.16s ease, background-color 0.16s ease;
+  opacity: 0.7;
+  transition: color 0.16s ease, opacity 0.16s ease;
 }
 
 .tasks-input-icon-btn:hover,
 .tasks-input-icon-btn.is-active {
-  color: var(--station-active-accent);
-  background-color: var(--bg-card-hover);
+  color: var(--tag-today);
+  opacity: 1;
 }
 
 .tasks-input-icon-btn .material-symbols-outlined {
-  font-size: 19px;
+  font-size: 17px;
 }
 
 .tasks-add-input {
@@ -939,14 +982,14 @@ select {
   min-width: 0;
   background: transparent;
   border: none;
-  padding: 6px 4px;
-  font-size: 0.88rem;
+  padding: 4px 2px;
+  font-size: 0.86rem;
   color: var(--text-primary);
 }
 
 .tasks-add-input::placeholder {
   color: var(--text-secondary);
-  opacity: 0.72;
+  opacity: 0.65;
 }
 
 .tasks-add-input:focus {
@@ -954,30 +997,31 @@ select {
 }
 
 .tasks-send-btn {
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--station-active-accent);
-  border-radius: 8px;
-  background-color: var(--station-active-bg);
-  color: var(--text-primary);
+  width: 24px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform 0.12s ease, opacity 0.16s ease;
+  opacity: 0.75;
+  transition: color 0.16s ease, opacity 0.16s ease, transform 0.12s ease;
 }
 
 .tasks-send-btn:hover {
-  opacity: 0.92;
+  color: var(--tag-today);
+  opacity: 1;
 }
 
 .tasks-send-btn:active {
-  transform: scale(0.92);
+  transform: scale(0.9);
 }
 
 .tasks-send-btn .material-symbols-outlined {
-  font-size: 18px;
+  font-size: 17px;
 }
 
 /* ==========================================================================
@@ -1651,39 +1695,37 @@ select {
    ========================================================================== */
 
 @media (hover: none) {
-  .task-hover-actions {
+  .tasks-panel-header,
+  .tasks-add-form,
+  .task-hover-actions,
+  .active-task-check-btn.is-ready {
     opacity: 0.85;
     pointer-events: auto;
   }
 }
 
-@media (max-width: 1100px) {
-  .main-view {
-    grid-template-columns: 1fr 1fr;
-    max-width: 980px;
-    padding: 72px 28px 40px;
-    gap: 32px;
+@media (max-width: 960px) {
+  .tasks-panel {
+    position: static;
+    width: min(460px, 88vw);
+    max-height: 360px;
+    margin: 0 auto 36px;
   }
 
-  .tasks-panel {
-    grid-column: 1 / -1;
-    max-width: 680px;
-    height: 420px;
+  .tasks-panel-header,
+  .tasks-add-form {
+    opacity: 0.88;
+    pointer-events: auto;
   }
 }
 
 @media (max-width: 860px) {
-  .main-view,
-  .main-view.tasks-hidden {
+  .main-view {
+    min-height: auto;
     grid-template-columns: 1fr;
-    padding: 72px 20px 40px;
-    gap: 28px;
+    padding: 72px 24px 28px;
+    gap: 32px;
     align-content: center;
-  }
-
-  .tasks-panel {
-    grid-column: auto;
-    height: 400px;
   }
 
   .artwork-image {

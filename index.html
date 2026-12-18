@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
 
   <!-- Main Stylesheet (Color scheme variables are right at the top of styles.css) -->
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 
   <!-- Modular App Scripts (order matters: config -> theme -> audio -> timer -> sheets -> tasks -> app) -->
   <script defer src="config.js?v=5"></script>
@@ -17,7 +17,7 @@
   <script defer src="audio.js?v=5"></script>
   <script defer src="timer.js?v=5"></script>
   <script defer src="sheets.js?v=5"></script>
-  <script defer src="tasks.js?v=5"></script>
+  <script defer src="tasks.js?v=6"></script>
   <script defer src="app.js?v=5"></script>
 </head>
 <body>
@@ -61,7 +61,7 @@
     </button>
   </header>
 
-  <!-- Main Screen: Three-Column Layout (Artwork | Timer | Tasks Feed) -->
+  <!-- Main Screen: Original Two-Column Layout (Artwork | Timer) -->
   <main id="main-view" class="main-view">
     <!-- Left Column: Local Artwork (Click to cycle artwork) -->
     <section class="artwork-column" aria-label="Artwork switcher">
@@ -81,7 +81,7 @@
       </button>
     </section>
 
-    <!-- Center Column: Circular Progress Ring + Countdown + Active Task -->
+    <!-- Right Column: Circular Progress Ring + Countdown + Active Task -->
     <section id="timer-column" class="timer-column" aria-label="Pomodoro timer">
       <div
         id="timer-ring-btn"
@@ -124,7 +124,7 @@
             type="text"
             id="task-note-input"
             class="task-note-input"
-            placeholder="Working on... (or click a task →)"
+            placeholder="Working on..."
             maxlength="140"
             autocomplete="off"
             aria-label="Current task you are working on"
@@ -142,8 +142,10 @@
         <p id="active-task-meta" class="active-task-meta" aria-live="polite"></p>
       </div>
     </section>
+  </main>
 
-    <!-- Right Column: Twitch-Chat Style Tasks Panel -->
+
+    <!-- Top-Left Floating Minimal Twitch-Style Tasks Overlay -->
     <aside id="tasks-panel" class="tasks-panel" aria-label="Tasks and study misc">
       <div class="tasks-panel-header">
         <div class="tasks-tabs" role="tablist" aria-label="Task lists">
@@ -273,7 +275,6 @@
         </div>
       </form>
     </aside>
-  </main>
 
   <!-- Settings Screen: Full-Screen Bento-Grid Overlay -->
   <div
