@@ -950,7 +950,7 @@ select {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  width: min(372px, calc(100vw - 36px));
+  width: min(424px, calc(100vw - 32px));
   padding: 14px 16px;
   border-radius: 16px;
   background-color: var(--bg-card);
@@ -1008,8 +1008,8 @@ select {
 
 .sched-body {
   display: grid;
-  grid-template-columns: 1.48fr 0.95fr;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1.55fr) minmax(132px, 0.95fr);
+  gap: 18px;
   align-items: start;
 }
 
@@ -1025,19 +1025,22 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .sched-ymd-input {
-  width: 112px;
+  flex: 1 1 102px;
+  min-width: 98px;
+  max-width: 112px;
   background-color: var(--bg-input);
   border: none;
   border-radius: 8px;
   padding: 6px 8px;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   color: var(--text-primary);
 }
 
@@ -1059,6 +1062,7 @@ select {
   display: flex;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
 }
 
 .sched-chip-btn {
@@ -1184,12 +1188,14 @@ select {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-height: 30px;
 }
 
 .sched-time-title {
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .sched-wheels-wrap {
