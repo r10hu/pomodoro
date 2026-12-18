@@ -399,14 +399,19 @@
 
       this.render();
 
-      // Auto-sync from Google Tasks on load if configured
+      // Auto-sync from Google Tasks shortly after load (lets page/radio settle first)
       if (this.sheets && this.sheets.isConfigured()) {
-        this.syncFromGoogle({ userInitiated: false });
+        window.setTimeout(() => {
+          if (!document.hidden) {
+            this.syncFromGoogle({ userInitiated: false });
+          }
+        }, 1200);
       }
 
-      // Gentle background refresh every 3 minutes while page is visible
+      // Gentle background refresh every 3 minutes while page is visible & online
       this._refreshTimer = window.setInterval(() => {
-        if (!document.hidden && this.sheets && this.sheets.isConfigured()) {
+        const online = typeof navigator === "undefined" || navigator.onLine !== false;
+        if (!document.hidden && online && this.sheets && this.sheets.isConfigured()) {
           this.syncFromGoogle({ userInitiated: false });
         }
       }, 3 * 60 * 1000);
@@ -499,7 +504,10 @@
           this._setStatus("");
         }
       } catch (err) {
-        this._setStatus(err.message || "Google Tasks sync failed.", "error", 6000);
+        // Keep silent background refreshes quiet on temporary network hiccups
+        if (userInitiated || !(err && err.isTransient)) {
+          this._setStatus(err.message || "Google Tasks sync failed.", "error", 6000);
+        }
       } finally {
         this.isSyncing = false;
         if (this.el.refreshBtn) this.el.refreshBtn.classList.remove("is-spinning");

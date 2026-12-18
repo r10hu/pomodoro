@@ -4,9 +4,10 @@
    Handles:
    - Private Apps Script URL + Passcode (stored ONLY in browser localStorage)
    - Shared CORS-safe POST helper used by both Sheets and Google Tasks
-   - Local Pomodoro session history (localStorage)
-   - Automatic & manual upload to Google Sheets (duplicate-safe)
-   - 1-click CSV export
+   - Strict 1-at-a-time request queue (prevents Sheets + Tasks collisions)
+   - Automatic retry on transient background/network hiccups
+   - Auto-retry when returning to the tab or reconnecting to Wi-Fi
+   - Local Pomodoro session history (localStorage) + 1-click CSV export
    ========================================================================== */
 
 (function () {
@@ -14,6 +15,10 @@
 
   const HISTORY_STORAGE_KEY = "pomodoro_clock_history_v1";
   const SYNC_CONFIG_KEY = "pomodoro_clock_sync_config_v1";
+
+  function delay(ms) {
+    return new Promise((resolve) => window.setTimeout(resolve, ms));
+  }
 
   function formatLocalDate(timestamp) {
     const d = new Date(timestamp);
@@ -55,6 +60,27 @@
       this.syncConfig = this._loadSyncConfig();
       this.isUploading = false;
       this.el = {};
+
+      // Serial request queue so Sheets & Tasks never hit Apps Script simultaneously
+      this._requestQueue = Promise.resolve();
+      this._bindRecoveryListeners();
+    }
+
+    _bindRecoveryListeners() {
+      const retryPendingIfReady = () => {
+        if (document.hidden) return;
+        if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+        if (!this.getAutoSync() || !this.isConfigured() || this.isUploading) return;
+        const hasPending = this.history.some((item) => !item.synced);
+        if (hasPending) {
+          window.setTimeout(() => {
+            this.uploadPending({ silentIfNone: true, isAuto: true });
+          }, 900);
+        }
+      };
+
+      document.addEventListener("visibilitychange", retryPendingIfReady);
+      window.addEventListener("online", retryPendingIfReady);
     }
 
     // ----------------------------------------------------------------------
@@ -71,7 +97,45 @@
       return Boolean(cfg.scriptUrl && cfg.passcode);
     }
 
-    async post(action, extraPayload = {}, overrideConfig = null) {
+    // Enqueues every request so only ONE POST talks to Apps Script at a time
+    post(action, extraPayload = {}, overrideConfig = null, options = {}) {
+      const maxRetries =
+        typeof options.retries === "number" ? options.retries : 2;
+
+      const task = () =>
+        this._postWithRetry(action, extraPayload, overrideConfig, maxRetries);
+
+      const next = this._requestQueue.then(task, task);
+      // Keep the queue alive even if a single request rejects, with a short gap
+      this._requestQueue = next.then(
+        () => delay(350),
+        () => delay(350)
+      );
+      return next;
+    }
+
+    async _postWithRetry(action, extraPayload, overrideConfig, maxRetries) {
+      const retryDelays = [1500, 3500];
+      let lastError = null;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          return await this._postOnce(action, extraPayload, overrideConfig);
+        } catch (err) {
+          lastError = err;
+          // Only retry transient network/reachability errors (not bad passcode/URL)
+          if (!err || !err.isTransient || attempt >= maxRetries) {
+            throw err;
+          }
+          const waitMs = retryDelays[attempt] || 3500;
+          await delay(waitMs);
+        }
+      }
+
+      throw lastError;
+    }
+
+    async _postOnce(action, extraPayload = {}, overrideConfig = null) {
       const cfg = overrideConfig || this.getSyncConfig();
       const cleanUrl = String(cfg.scriptUrl || "").trim();
       const passcode = String(cfg.passcode || "");
@@ -88,20 +152,33 @@
         throw new Error("Enter your Secret Passcode in Settings first.");
       }
 
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        const offlineErr = new Error(
+          "Device appears offline. Your data is saved in browser memory and will upload when reconnected."
+        );
+        offlineErr.isTransient = true;
+        throw offlineErr;
+      }
+
       const payload = Object.assign({ action, passcode }, extraPayload);
 
       let response;
       try {
         response = await fetch(cleanUrl, {
           method: "POST",
+          mode: "cors",
+          credentials: "omit",
+          cache: "no-store",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify(payload),
           redirect: "follow",
         });
       } catch (_networkErr) {
-        throw new Error(
+        const netErr = new Error(
           "Could not reach Google. Check your internet connection, and verify Apps Script 'Who has access' is set to 'Anyone'."
         );
+        netErr.isTransient = true;
+        throw netErr;
       }
 
       const rawText = await response.text();
@@ -109,9 +186,14 @@
       try {
         data = JSON.parse(rawText);
       } catch (_parseErr) {
-        throw new Error(
+        const parseErr = new Error(
           "Google returned an HTML page instead of JSON. In Apps Script -> Deploy -> Manage deployments, set 'Who has access' to 'Anyone' and redeploy."
         );
+        // Temporary 5xx/429 HTML pages from Google are transient and worth retrying
+        if (response.status >= 500 || response.status === 429) {
+          parseErr.isTransient = true;
+        }
+        throw parseErr;
       }
 
       if (!data || data.ok !== true) {
@@ -201,7 +283,7 @@
       }
       if (this.el.uploadBtn) {
         this.el.uploadBtn.addEventListener("click", () =>
-          this.uploadPending({ silentIfNone: false })
+          this.uploadPending({ silentIfNone: false, isAuto: false })
         );
       }
       if (this.el.csvBtn) {
@@ -288,7 +370,7 @@
       this.renderSummary();
 
       if (this.getAutoSync() && this.isConfigured()) {
-        this.uploadPending({ silentIfNone: true });
+        this.uploadPending({ silentIfNone: true, isAuto: true });
       } else {
         this.setStatus(
           `Saved ${entry.type} session (${entry.durationMinutes} min) to browser memory.`,
@@ -299,7 +381,7 @@
       return entry;
     }
 
-    async uploadPending({ silentIfNone = false } = {}) {
+    async uploadPending({ silentIfNone = false, isAuto = false } = {}) {
       if (this.isUploading) return;
 
       const cfg = this.getSyncConfig();
@@ -326,6 +408,15 @@
         return;
       }
 
+      // If browser tab is hidden/sleeping during auto-upload, wait until tab returns
+      if (isAuto && document.hidden) {
+        this.setStatus(
+          `Saved ${pending.length} session(s) locally — will upload automatically when tab is active.`,
+          "neutral"
+        );
+        return;
+      }
+
       this.isUploading = true;
       if (this.el.uploadBtn) this.el.uploadBtn.disabled = true;
       this.setStatus(`Uploading ${pending.length} session(s) to Google Sheet...`);
@@ -345,7 +436,14 @@
         const extra = skipped > 0 ? ` (${skipped} already in sheet)` : "";
         this.setStatus(`Uploaded ${added} session(s) to your Google Sheet.${extra}`, "ok");
       } catch (err) {
-        this.setStatus(err.message || "Upload failed.", "error");
+        if (isAuto && err && err.isTransient) {
+          this.setStatus(
+            "Saved locally — will retry uploading to Google Sheet automatically.",
+            "neutral"
+          );
+        } else {
+          this.setStatus(err.message || "Upload failed.", "error");
+        }
       } finally {
         this.isUploading = false;
         if (this.el.uploadBtn) this.el.uploadBtn.disabled = false;
@@ -377,7 +475,7 @@
       this.setStatus("Testing connection to Google Sheets & Google Tasks...");
 
       try {
-        const result = await this.post("ping", {}, cfg);
+        const result = await this.post("ping", {}, cfg, { retries: 1 });
         const tasksReady = Boolean(result.tasksEnabled);
         const msg = tasksReady
           ? result.message || "Connected to Google Sheets & Google Tasks!"
