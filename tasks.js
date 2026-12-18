@@ -95,58 +95,64 @@
     return `${pad2(h)}:${pad2(m)}`;
   }
 
-  // Strict Today / Tomorrow / Pending / Date format (with 24h HH:MM time)
+  // Strict order: Pending (overdue) -> Today -> Tomorrow -> Date -> Anytime (undated)
   function formatScheduleBadge(dueYmd, timeStr) {
     const today = getTodayYmd();
     const tomorrow = addDaysYmd(today, 1);
     const formattedTime = timeStr ? formatTime24h(timeStr) : "";
 
+    // Time set without explicit date -> Today HH:MM
     if (!dueYmd && formattedTime) {
       return {
         text: `Today ${formattedTime}`,
         kind: "today",
         tooltip: `Scheduled today at ${formattedTime}`,
-        sortRank: 0,
+        sortRank: 1,
       };
     }
 
+    // Undated task -> bottom with "Anytime" tag (pastel peach)
     if (!dueYmd) {
       return {
-        text: "Pending",
+        text: "Anytime",
         kind: "pending",
-        tooltip: "Pending task",
-        sortRank: 2,
+        tooltip: "Unscheduled task (no due date)",
+        sortRank: 4,
       };
     }
 
+    // Overdue / past due date -> top with "Pending" tag (pastel rose)
     if (dueYmd < today) {
       const origDate = formatShortDate(dueYmd);
       return {
         text: formattedTime ? `Pending ${formattedTime}` : "Pending",
         kind: "overdue",
         tooltip: `Pending (was due ${origDate}${formattedTime ? " " + formattedTime : ""})`,
-        sortRank: 2,
+        sortRank: 0,
       };
     }
 
+    // Today
     if (dueYmd === today) {
       return {
         text: formattedTime ? `Today ${formattedTime}` : "Today",
         kind: "today",
         tooltip: formattedTime ? `Today at ${formattedTime}` : "Due today",
-        sortRank: 0,
+        sortRank: 1,
       };
     }
 
+    // Tomorrow
     if (dueYmd === tomorrow) {
       return {
         text: formattedTime ? `Tomorrow ${formattedTime}` : "Tomorrow",
         kind: "tomorrow",
         tooltip: formattedTime ? `Tomorrow at ${formattedTime}` : "Due tomorrow",
-        sortRank: 1,
+        sortRank: 2,
       };
     }
 
+    // Future scheduled date
     const shortDate = formatShortDate(dueYmd);
     return {
       text: formattedTime ? `${shortDate} ${formattedTime}` : shortDate,
@@ -199,7 +205,7 @@
     };
   }
 
-  // Sort strictly in Today -> Tomorrow -> Pending -> Date order
+  // Sort strictly in Pending -> Today -> Tomorrow -> Date -> Anytime order
   function sortPendingTasks(tasks) {
     return tasks.slice().sort((a, b) => {
       const sa = formatScheduleBadge(a.dueYmd, a.time);
