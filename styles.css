@@ -2088,23 +2088,39 @@ select {
   .main-view {
     min-height: auto;
     grid-template-columns: 1fr;
-    padding: 72px 24px 28px;
-    gap: 32px;
-    align-content: center;
+    padding: 60px 20px 12px;
+    gap: 0;
+    align-content: start;
   }
 
-  .artwork-image {
-    max-width: 300px;
-    max-height: 38vh;
+  /* Hide artwork on phone/Android screens so timer + tasks fit together without scrolling.
+     The image still loads in the background so dynamic theme colors keep working. */
+  .artwork-column {
+    display: none;
   }
 
   .timer-ring-wrapper {
-    width: min(310px, 76vw);
+    width: min(230px, 58vw);
+  }
+
+  .timer-display {
+    font-size: clamp(2.4rem, 11vw, 3.2rem);
   }
 
   .timer-secondary-controls {
+    margin-top: 10px;
     opacity: 0.85;
     transform: none;
+  }
+
+  .task-note-wrap {
+    margin-top: 6px;
+  }
+
+  .tasks-panel {
+    width: min(460px, 90vw);
+    max-height: 46vh;
+    margin: 4px auto 24px;
   }
 
   .settings-overlay {
