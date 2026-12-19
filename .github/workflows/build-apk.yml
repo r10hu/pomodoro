@@ -1,4 +1,4 @@
-name: Build Android APK (Capacitor)
+name: Build Android APK (Capacitor + Home Widget)
 
 on:
   push:
@@ -66,6 +66,775 @@ jobs:
           npx cap telemetry off || true
           npx cap add android
           npx cap sync android
+
+      - name: Inject native Android Focus Stats Home Screen Widget
+        run: |
+          python3 - << 'PYEOF'
+          import os
+          import re
+          import xml.etree.ElementTree as ET
+
+          PKG = "io.github.r10hu.pomodoro"
+          PKG_PATH = PKG.replace(".", "/")
+          APP_MAIN = "_cap_build/android/app/src/main"
+          JAVA_DIR = os.path.join(APP_MAIN, "java", PKG_PATH)
+          RES_DIR = os.path.join(APP_MAIN, "res")
+
+          os.makedirs(JAVA_DIR, exist_ok=True)
+          os.makedirs(os.path.join(RES_DIR, "layout"), exist_ok=True)
+          os.makedirs(os.path.join(RES_DIR, "xml"), exist_ok=True)
+          os.makedirs(os.path.join(RES_DIR, "drawable"), exist_ok=True)
+          os.makedirs(os.path.join(RES_DIR, "values"), exist_ok=True)
+
+          # 1. Refresh vector icon drawable
+          ic_refresh_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="24dp"
+              android:height="24dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path
+                  android:fillColor="#9BB3B8"
+                  android:pathData="M17.65,6.35A7.958,7.958 0,0 0,12 4c-4.42,0 -7.99,3.58 -7.99,8s3.57,8 7.99,8c3.73,0 6.84,-2.55 7.73,-6h-2.08A5.99,5.99 0,0 1,12 18c-3.31,0 -6,-2.69 -6,-6s2.69,-6 6,-6c1.66,0 3.14,0.69 4.22,1.78L13,11h7V4l-2.35,2.35z" />
+          </vector>
+          """
+          with open(os.path.join(RES_DIR, "drawable", "ic_widget_refresh.xml"), "w", encoding="utf-8") as f:
+              f.write(ic_refresh_xml)
+
+          # 2. Widget layout XML
+          widget_layout_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/widget_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent">
+
+              <ImageView
+                  android:id="@+id/widget_canvas_img"
+                  android:layout_width="match_parent"
+                  android:layout_height="match_parent"
+                  android:scaleType="fitXY"
+                  android:contentDescription="Pomodoro focus stats widget" />
+
+              <ImageButton
+                  android:id="@+id/widget_refresh_btn"
+                  android:layout_width="38dp"
+                  android:layout_height="38dp"
+                  android:layout_alignParentTop="true"
+                  android:layout_alignParentEnd="true"
+                  android:layout_marginTop="3dp"
+                  android:layout_marginEnd="5dp"
+                  android:background="@android:color/transparent"
+                  android:padding="9dp"
+                  android:scaleType="fitCenter"
+                  android:src="@drawable/ic_widget_refresh"
+                  android:contentDescription="Refresh focus stats" />
+          </RelativeLayout>
+          """
+          with open(os.path.join(RES_DIR, "layout", "widget_pomodoro_stats.xml"), "w", encoding="utf-8") as f:
+              f.write(widget_layout_xml)
+
+          # 3. Widget provider info XML
+          widget_info_xml = """<?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:description="@string/widget_pomodoro_desc"
+              android:initialLayout="@layout/widget_pomodoro_stats"
+              android:minWidth="250dp"
+              android:minHeight="170dp"
+              android:minResizeWidth="180dp"
+              android:minResizeHeight="130dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="3"
+              android:resizeMode="horizontal|vertical"
+              android:updatePeriodMillis="1800000"
+              android:widgetCategory="home_screen" />
+          """
+          with open(os.path.join(RES_DIR, "xml", "widget_pomodoro_stats_info.xml"), "w", encoding="utf-8") as f:
+              f.write(widget_info_xml)
+
+          # 4. Ensure widget string resource exists in res/values/strings.xml
+          strings_path = os.path.join(RES_DIR, "values", "strings.xml")
+          if os.path.exists(strings_path):
+              with open(strings_path, "r", encoding="utf-8") as f:
+                  s_xml = f.read()
+              if "widget_pomodoro_desc" not in s_xml:
+                  s_xml = s_xml.replace(
+                      "</resources>",
+                      '    <string name="widget_pomodoro_desc">Today focus time, Pomodoros, 12-week heatmap &amp; task breakdown</string>\n</resources>',
+                      1,
+                  )
+                  with open(strings_path, "w", encoding="utf-8") as f:
+                      f.write(s_xml)
+          else:
+              with open(strings_path, "w", encoding="utf-8") as f:
+                  f.write(
+                      '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+                      '    <string name="widget_pomodoro_desc">Today focus time, Pomodoros, 12-week heatmap &amp; task breakdown</string>\n'
+                      '</resources>\n'
+                  )
+
+          # 5. PomodoroWidgetPlugin.java (bridges JS -> Android SharedPreferences -> Widget redraw)
+          plugin_java = """package io.github.r10hu.pomodoro;
+
+          import android.content.Context;
+          import android.content.SharedPreferences;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebView;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "PomodoroWidget")
+          public class PomodoroWidgetPlugin extends Plugin {
+
+              @Override
+              public void load() {
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      final WebView webView = getBridge().getWebView();
+                      final Context appContext = getContext().getApplicationContext();
+                      webView.post(new Runnable() {
+                          @Override
+                          public void run() {
+                              webView.addJavascriptInterface(new WidgetJsBridge(appContext), "PomodoroAndroidWidget");
+                          }
+                      });
+                  }
+              }
+
+              @PluginMethod
+              public void syncStats(PluginCall call) {
+                  String statsJson = call.getString("statsJson", "");
+                  String scriptUrl = call.getString("scriptUrl", "");
+                  String passcode = call.getString("passcode", "");
+                  saveAndRedraw(getContext().getApplicationContext(), statsJson, scriptUrl, passcode);
+                  call.resolve();
+              }
+
+              static void saveAndRedraw(Context context, String statsJson, String scriptUrl, String passcode) {
+                  SharedPreferences prefs = context.getSharedPreferences(PomodoroStatsWidget.PREFS_NAME, Context.MODE_PRIVATE);
+                  SharedPreferences.Editor editor = prefs.edit();
+                  if (statsJson != null && !statsJson.isEmpty()) {
+                      editor.putString(PomodoroStatsWidget.KEY_STATS_JSON, statsJson);
+                  }
+                  if (scriptUrl != null) {
+                      editor.putString(PomodoroStatsWidget.KEY_SCRIPT_URL, scriptUrl.trim());
+                  }
+                  if (passcode != null) {
+                      editor.putString(PomodoroStatsWidget.KEY_PASSCODE, passcode);
+                  }
+                  editor.apply();
+                  PomodoroStatsWidget.updateAllWidgets(context);
+              }
+
+              private static class WidgetJsBridge {
+                  private final Context context;
+
+                  WidgetJsBridge(Context context) {
+                      this.context = context;
+                  }
+
+                  @JavascriptInterface
+                  public void syncStats(String statsJson, String scriptUrl, String passcode) {
+                      saveAndRedraw(context, statsJson, scriptUrl, passcode);
+                  }
+              }
+          }
+          """
+          with open(os.path.join(JAVA_DIR, "PomodoroWidgetPlugin.java"), "w", encoding="utf-8") as f:
+              f.write(plugin_java)
+
+          # 6. PomodoroStatsWidget.java (AppWidgetProvider + Canvas visual dashboard + Google Sheet background sync)
+          widget_java = """package io.github.r10hu.pomodoro;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Bitmap;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.RectF;
+          import android.graphics.Typeface;
+          import android.os.Bundle;
+          import android.widget.RemoteViews;
+
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+
+          import java.io.BufferedReader;
+          import java.io.InputStream;
+          import java.io.InputStreamReader;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.nio.charset.StandardCharsets;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+
+          public class PomodoroStatsWidget extends AppWidgetProvider {
+
+              public static final String ACTION_REFRESH = "io.github.r10hu.pomodoro.ACTION_WIDGET_REFRESH";
+              public static final String PREFS_NAME = "pomodoro_widget_prefs";
+              public static final String KEY_STATS_JSON = "stats_json";
+              public static final String KEY_SCRIPT_URL = "script_url";
+              public static final String KEY_PASSCODE = "passcode";
+              public static final String KEY_LAST_FETCH = "last_fetch_ms";
+
+              @Override
+              public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+                  for (int appWidgetId : appWidgetIds) {
+                      updateSingleWidget(context, appWidgetManager, appWidgetId);
+                  }
+              }
+
+              @Override
+              public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager, int appWidgetId, Bundle newOptions) {
+                  updateSingleWidget(context, appWidgetManager, appWidgetId);
+              }
+
+              @Override
+              public void onReceive(final Context context, Intent intent) {
+                  super.onReceive(context, intent);
+                  if (intent == null) return;
+
+                  String action = intent.getAction();
+                  boolean isManual = ACTION_REFRESH.equals(action);
+                  boolean isPeriodicUpdate = AppWidgetManager.ACTION_APPWIDGET_UPDATE.equals(action);
+
+                  if (isManual || (isPeriodicUpdate && shouldAutoFetch(context))) {
+                      final Context appContext = context.getApplicationContext();
+                      final PendingResult pendingResult = goAsync();
+                      new Thread(new Runnable() {
+                          @Override
+                          public void run() {
+                              try {
+                                  fetchRemoteStats(appContext);
+                              } catch (Exception ignored) {
+                                  // Keep cached data if offline
+                              } finally {
+                                  updateAllWidgets(appContext);
+                                  pendingResult.finish();
+                              }
+                          }
+                      }).start();
+                  }
+              }
+
+              private static boolean shouldAutoFetch(Context context) {
+                  SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                  String url = prefs.getString(KEY_SCRIPT_URL, "");
+                  String pass = prefs.getString(KEY_PASSCODE, "");
+                  if (url == null || url.isEmpty() || pass == null || pass.isEmpty()) {
+                      return false;
+                  }
+                  long last = prefs.getLong(KEY_LAST_FETCH, 0L);
+                  return (System.currentTimeMillis() - last) > 600000L; // 10 minutes
+              }
+
+              public static void updateAllWidgets(Context context) {
+                  AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+                  ComponentName cn = new ComponentName(context, PomodoroStatsWidget.class);
+                  int[] ids = mgr.getAppWidgetIds(cn);
+                  if (ids != null) {
+                      for (int id : ids) {
+                          updateSingleWidget(context, mgr, id);
+                      }
+                  }
+              }
+
+              public static void updateSingleWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
+                  SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                  String statsJson = prefs.getString(KEY_STATS_JSON, "");
+
+                  Bundle options = mgr.getAppWidgetOptions(appWidgetId);
+                  int widthDp = 320;
+                  int heightDp = 215;
+                  if (options != null) {
+                      int optW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
+                      int optH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+                      if (optW >= 140) widthDp = optW;
+                      if (optH >= 100) heightDp = optH;
+                  }
+
+                  Bitmap bmp = renderWidgetBitmap(statsJson, widthDp, heightDp);
+                  RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_pomodoro_stats);
+                  views.setImageViewBitmap(R.id.widget_canvas_img, bmp);
+
+                  // Tap card -> launch Pomodoro app
+                  Intent launchIntent = new Intent(context, MainActivity.class);
+                  launchIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                  PendingIntent launchPi = PendingIntent.getActivity(
+                          context,
+                          appWidgetId,
+                          launchIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  views.setOnClickPendingIntent(R.id.widget_canvas_img, launchPi);
+
+                  // Tap refresh icon -> sync fresh stats from Google Sheet
+                  Intent refreshIntent = new Intent(context, PomodoroStatsWidget.class);
+                  refreshIntent.setAction(ACTION_REFRESH);
+                  PendingIntent refreshPi = PendingIntent.getBroadcast(
+                          context,
+                          9001,
+                          refreshIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+                  views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPi);
+
+                  mgr.updateAppWidget(appWidgetId, views);
+              }
+
+              private static void fetchRemoteStats(Context context) {
+                  SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                  String scriptUrl = prefs.getString(KEY_SCRIPT_URL, "");
+                  String passcode = prefs.getString(KEY_PASSCODE, "");
+                  if (scriptUrl == null || scriptUrl.isEmpty() || passcode == null || passcode.isEmpty()) {
+                      return;
+                  }
+                  if (!scriptUrl.startsWith("https://script.google.com/macros/s/")) {
+                      return;
+                  }
+
+                  HttpURLConnection conn = null;
+                  HttpURLConnection redirConn = null;
+                  try {
+                      JSONObject reqBody = new JSONObject();
+                      reqBody.put("action", "stats");
+                      reqBody.put("passcode", passcode);
+                      byte[] payloadBytes = reqBody.toString().getBytes(StandardCharsets.UTF_8);
+
+                      conn = (HttpURLConnection) new URL(scriptUrl).openConnection();
+                      conn.setInstanceFollowRedirects(false);
+                      conn.setRequestMethod("POST");
+                      conn.setDoOutput(true);
+                      conn.setConnectTimeout(10000);
+                      conn.setReadTimeout(12000);
+                      conn.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
+
+                      try (OutputStream os = conn.getOutputStream()) {
+                          os.write(payloadBytes);
+                      }
+
+                      int code = conn.getResponseCode();
+                      InputStream stream;
+                      if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                          String location = conn.getHeaderField("Location");
+                          conn.disconnect();
+                          conn = null;
+                          if (location == null || location.isEmpty()) return;
+
+                          redirConn = (HttpURLConnection) new URL(location).openConnection();
+                          redirConn.setInstanceFollowRedirects(true);
+                          redirConn.setRequestMethod("GET");
+                          redirConn.setConnectTimeout(10000);
+                          redirConn.setReadTimeout(12000);
+                          stream = redirConn.getResponseCode() < 400
+                                  ? redirConn.getInputStream()
+                                  : redirConn.getErrorStream();
+                      } else {
+                          stream = code < 400 ? conn.getInputStream() : conn.getErrorStream();
+                      }
+
+                      if (stream == null) return;
+                      StringBuilder sb = new StringBuilder();
+                      try (BufferedReader br = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                          String line;
+                          while ((line = br.readLine()) != null) {
+                              sb.append(line);
+                          }
+                      }
+
+                      JSONObject resp = new JSONObject(sb.toString());
+                      if (!resp.optBoolean("ok", false)) return;
+                      JSONObject summary = resp.optJSONObject("summary");
+                      if (summary == null) return;
+
+                      // Merge fresh remote summary while preserving user's saved theme colors & daily goal
+                      JSONObject existing = new JSONObject();
+                      String oldStr = prefs.getString(KEY_STATS_JSON, "");
+                      if (oldStr != null && !oldStr.isEmpty()) {
+                          try {
+                              existing = new JSONObject(oldStr);
+                          } catch (Exception ignored) {}
+                      }
+
+                      int dailyGoal = existing.optInt("dailyGoalMinutes", 180);
+                      if (dailyGoal < 15) dailyGoal = 180;
+                      double todayMins = summary.optDouble("todayMinutes", 0.0);
+                      int goalPct = Math.min(100, (int) Math.round((todayMins / dailyGoal) * 100.0));
+
+                      existing.put("updatedAt", new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+                      existing.put("todayCount", summary.optInt("todayCount", 0));
+                      existing.put("todayMinutes", todayMins);
+                      existing.put("dailyGoalMinutes", dailyGoal);
+                      existing.put("goalPct", goalPct);
+                      existing.put("streak", summary.optInt("streak", 0));
+                      existing.put("bestStreak", summary.optInt("bestStreak", 0));
+                      existing.put("weekMinutes", summary.optDouble("weekMinutes", 0.0));
+                      existing.put("peakHour", summary.optString("peakHour", "--:--"));
+                      if (summary.has("heatmapLevels")) {
+                          existing.put("heatmapLevels", summary.getJSONArray("heatmapLevels"));
+                      }
+                      if (summary.has("topTasks")) {
+                          existing.put("topTasks", summary.getJSONArray("topTasks"));
+                      }
+
+                      prefs.edit()
+                              .putString(KEY_STATS_JSON, existing.toString())
+                              .putLong(KEY_LAST_FETCH, System.currentTimeMillis())
+                              .apply();
+                  } catch (Exception ignored) {
+                      // Silently preserve cached stats on transient failure
+                  } finally {
+                      if (conn != null) conn.disconnect();
+                      if (redirConn != null) redirConn.disconnect();
+                  }
+              }
+
+              private static int parseColorSafe(String hex, int fallback) {
+                  if (hex == null || hex.isEmpty()) return fallback;
+                  try {
+                      return Color.parseColor(hex.trim());
+                  } catch (Exception e) {
+                      return fallback;
+                  }
+              }
+
+              private static int withAlpha(int color, int alpha) {
+                  return Color.argb(
+                          Math.max(0, Math.min(255, alpha)),
+                          Color.red(color),
+                          Color.green(color),
+                          Color.blue(color)
+                  );
+              }
+
+              private static String formatDuration(double totalMinutes) {
+                  int mins = (int) Math.round(Math.max(0.0, totalMinutes));
+                  if (mins < 60) return mins + "m";
+                  int h = mins / 60;
+                  int rem = mins % 60;
+                  return rem == 0 ? (h + "h") : (h + "h " + rem + "m");
+              }
+
+              private static String ellipsize(Paint paint, String text, float maxWidth) {
+                  if (text == null) return "";
+                  if (paint.measureText(text) <= maxWidth) return text;
+                  String dots = "...";
+                  float dotsW = paint.measureText(dots);
+                  int len = text.length();
+                  while (len > 0 && paint.measureText(text, 0, len) + dotsW > maxWidth) {
+                      len--;
+                  }
+                  return len > 0 ? text.substring(0, len) + dots : dots;
+              }
+
+              private static Bitmap renderWidgetBitmap(String statsJson, int widthDp, int heightDp) {
+                  float aspect = (float) widthDp / (float) Math.max(100, heightDp);
+                  int bmpW = 560;
+                  int bmpH = Math.round(bmpW / aspect);
+                  if (bmpH < 270) bmpH = 270;
+                  if (bmpH > 480) {
+                      bmpH = 480;
+                      bmpW = Math.round(bmpH * aspect);
+                  }
+                  // Keep bitmap safely below Android's 1 MB RemoteViews Binder cap
+                  if ((long) bmpW * (long) bmpH > 215000L) {
+                      float sc = (float) Math.sqrt(215000.0 / ((double) bmpW * (double) bmpH));
+                      bmpW = Math.max(240, Math.round(bmpW * sc));
+                      bmpH = Math.max(180, Math.round(bmpH * sc));
+                  }
+
+                  Bitmap bmp = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888);
+                  Canvas canvas = new Canvas(bmp);
+
+                  // Parse cached JSON safely
+                  JSONObject data = new JSONObject();
+                  if (statsJson != null && !statsJson.isEmpty()) {
+                      try {
+                          data = new JSONObject(statsJson);
+                      } catch (Exception ignored) {}
+                  }
+
+                  JSONObject theme = data.optJSONObject("theme");
+                  int bgCard = parseColorSafe(theme != null ? theme.optString("bgCard") : null, 0xFF1A3338);
+                  int bgInput = parseColorSafe(theme != null ? theme.optString("bgInput") : null, 0xFF13282D);
+                  int textPrimary = parseColorSafe(theme != null ? theme.optString("textPrimary") : null, 0xFFEEF4F5);
+                  int textSecondary = parseColorSafe(theme != null ? theme.optString("textSecondary") : null, 0xFF9BB3B8);
+                  int accentMint = parseColorSafe(theme != null ? theme.optString("accentMint") : null, 0xFF98E6C3);
+                  int accentSky = parseColorSafe(theme != null ? theme.optString("accentSky") : null, 0xFF9ECBFF);
+                  int accentLav = parseColorSafe(theme != null ? theme.optString("accentLavender") : null, 0xFFCBB8FF);
+                  int accentPeach = parseColorSafe(theme != null ? theme.optString("accentPeach") : null, 0xFFF7C894);
+
+                  int todayCount = data.optInt("todayCount", 0);
+                  double todayMinutes = data.optDouble("todayMinutes", 0.0);
+                  int goalPct = Math.max(0, Math.min(100, data.optInt("goalPct", 0)));
+                  int streak = data.optInt("streak", 0);
+                  double weekMinutes = data.optDouble("weekMinutes", 0.0);
+                  String peakHour = data.optString("peakHour", "--:--");
+                  String updatedAt = data.optString("updatedAt", "");
+                  JSONArray hmLevels = data.optJSONArray("heatmapLevels");
+                  JSONArray topTasks = data.optJSONArray("topTasks");
+
+                  float s = Math.min(bmpW / 560f, bmpH / 370f);
+                  if (s < 0.72f) s = 0.72f;
+                  float padX = 20f * s;
+                  float padTop = 18f * s;
+                  float padBot = 16f * s;
+                  float contentW = bmpW - (padX * 2f);
+
+                  Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                  Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                  strokePaint.setStyle(Paint.Style.STROKE);
+
+                  Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                  textPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL));
+
+                  Paint boldPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                  boldPaint.setTypeface(Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD));
+
+                  // 1. Rounded Card Background
+                  RectF cardRect = new RectF(1f, 1f, bmpW - 1f, bmpH - 1f);
+                  fillPaint.setColor(bgCard);
+                  canvas.drawRoundRect(cardRect, 26f * s, 26f * s, fillPaint);
+
+                  strokePaint.setColor(withAlpha(textPrimary, 24));
+                  strokePaint.setStrokeWidth(1.5f);
+                  canvas.drawRoundRect(cardRect, 26f * s, 26f * s, strokePaint);
+
+                  // 2. Top Header Row
+                  float y = padTop + 13f * s;
+                  boldPaint.setColor(textSecondary);
+                  boldPaint.setTextSize(12.5f * s);
+                  canvas.drawText("FOCUS STATS", padX, y, boldPaint);
+
+                  String subRight = (updatedAt != null && !updatedAt.isEmpty())
+                          ? ("Updated " + updatedAt)
+                          : "Open app to sync";
+                  textPaint.setColor(withAlpha(textSecondary, 185));
+                  textPaint.setTextSize(11.5f * s);
+                  float subW = textPaint.measureText(subRight);
+                  canvas.drawText(subRight, bmpW - padX - (36f * s) - subW, y, textPaint);
+
+                  // 3. KPI Strip (4 columns + Daily Goal progress bar)
+                  y += 12f * s;
+                  float kpiH = 66f * s;
+                  RectF kpiRect = new RectF(padX, y, bmpW - padX, y + kpiH);
+                  fillPaint.setColor(bgInput);
+                  canvas.drawRoundRect(kpiRect, 14f * s, 14f * s, fillPaint);
+
+                  String[] kpiLabels = {"TODAY", "POMOS", "STREAK", "GOAL"};
+                  String[] kpiVals = {
+                          formatDuration(todayMinutes),
+                          String.valueOf(todayCount),
+                          streak + "d",
+                          goalPct + "%"
+                  };
+                  int[] kpiColors = {accentMint, accentLav, accentSky, accentPeach};
+
+                  float colW = contentW / 4f;
+                  for (int i = 0; i < 4; i++) {
+                      float cx = padX + (colW * i) + (12f * s);
+                      boldPaint.setColor(withAlpha(textSecondary, 200));
+                      boldPaint.setTextSize(10.5f * s);
+                      canvas.drawText(kpiLabels[i], cx, y + 20f * s, boldPaint);
+
+                      boldPaint.setColor(kpiColors[i]);
+                      boldPaint.setTextSize(21f * s);
+                      canvas.drawText(kpiVals[i], cx, y + 46f * s, boldPaint);
+                  }
+
+                  // Sleek daily goal progress bar at the bottom of the KPI card
+                  float barMargin = 12f * s;
+                  float barY = y + kpiH - 8f * s;
+                  float barW = contentW - (barMargin * 2f);
+                  RectF goalTrack = new RectF(padX + barMargin, barY, padX + barMargin + barW, barY + 4f * s);
+                  fillPaint.setColor(withAlpha(textPrimary, 26));
+                  canvas.drawRoundRect(goalTrack, 3f * s, 3f * s, fillPaint);
+
+                  if (goalPct > 0) {
+                      float fillW = Math.max(6f * s, barW * (goalPct / 100f));
+                      RectF goalFill = new RectF(padX + barMargin, barY, padX + barMargin + fillW, barY + 4f * s);
+                      fillPaint.setColor(accentMint);
+                      canvas.drawRoundRect(goalFill, 3f * s, 3f * s, fillPaint);
+                  }
+
+                  // 4. 12-Week Study Heatmap
+                  y += kpiH + 22f * s;
+                  boldPaint.setColor(textSecondary);
+                  boldPaint.setTextSize(11f * s);
+                  canvas.drawText("HEATMAP · 12 WEEKS", padX, y, boldPaint);
+
+                  String weekInfo = "7d " + formatDuration(weekMinutes) + " · Peak " + peakHour;
+                  textPaint.setColor(textSecondary);
+                  textPaint.setTextSize(11f * s);
+                  float weekInfoW = textPaint.measureText(weekInfo);
+                  canvas.drawText(weekInfo, bmpW - padX - weekInfoW, y, textPaint);
+
+                  y += 8f * s;
+                  int cols = 12;
+                  int rows = 7;
+                  float gap = 4.5f * s;
+                  float maxHmHeight = Math.max(64f * s, (bmpH - y - padBot) * 0.44f);
+                  float cellByW = (contentW - gap * (cols - 1)) / cols;
+                  float cellByH = (maxHmHeight - gap * (rows - 1)) / rows;
+                  float cellH = Math.min(15.5f * s, cellByH);
+                  float cellW = cellByW;
+
+                  int[] alphas = {255, 72, 130, 194, 255};
+                  for (int c = 0; c < cols; c++) {
+                      for (int r = 0; r < rows; r++) {
+                          int idx = c * rows + r;
+                          int lvl = 0;
+                          if (hmLevels != null && idx < hmLevels.length()) {
+                              lvl = Math.max(0, Math.min(4, hmLevels.optInt(idx, 0)));
+                          }
+                          float left = padX + c * (cellW + gap);
+                          float top = y + r * (cellH + gap);
+                          RectF cellRect = new RectF(left, top, left + cellW, top + cellH);
+                          if (lvl == 0) {
+                              fillPaint.setColor(bgInput);
+                          } else {
+                              fillPaint.setColor(withAlpha(accentMint, alphas[lvl]));
+                          }
+                          canvas.drawRoundRect(cellRect, 3.5f * s, 3.5f * s, fillPaint);
+                      }
+                  }
+
+                  float hmTotalH = rows * cellH + (rows - 1) * gap;
+                  y += hmTotalH + 22f * s;
+
+                  // 5. Time Spent on Tasks (Bottom Section)
+                  float remainingH = (bmpH - padBot) - y;
+                  if (remainingH >= 28f * s) {
+                      boldPaint.setColor(textSecondary);
+                      boldPaint.setTextSize(11f * s);
+                      canvas.drawText("TIME ON TASKS", padX, y, boldPaint);
+                      y += 10f * s;
+
+                      int taskCount = topTasks != null ? topTasks.length() : 0;
+                      if (taskCount == 0) {
+                          textPaint.setColor(withAlpha(textSecondary, 180));
+                          textPaint.setTextSize(12.5f * s);
+                          canvas.drawText("Complete a Pomodoro or tap ↻ to sync", padX, y + 16f * s, textPaint);
+                      } else {
+                          float rowH = 26f * s;
+                          int maxRows = Math.min(4, Math.max(1, (int) ((bmpH - padBot - y) / rowH)));
+                          int countToDraw = Math.min(taskCount, maxRows);
+                          double topMaxMin = 1.0;
+                          JSONObject firstTask = topTasks.optJSONObject(0);
+                          if (firstTask != null) {
+                              topMaxMin = Math.max(1.0, firstTask.optDouble("minutes", 1.0));
+                          }
+
+                          int[] barColors = {accentMint, accentSky, accentLav, accentPeach};
+                          for (int i = 0; i < countToDraw; i++) {
+                              JSONObject item = topTasks.optJSONObject(i);
+                              if (item == null) continue;
+                              String tName = item.optString("name", "General Focus");
+                              double tMins = item.optDouble("minutes", 0.0);
+                              String durLabel = formatDuration(tMins);
+
+                              boldPaint.setColor(textSecondary);
+                              boldPaint.setTextSize(11.5f * s);
+                              float durW = boldPaint.measureText(durLabel);
+                              canvas.drawText(durLabel, bmpW - padX - durW, y + 12f * s, boldPaint);
+
+                              textPaint.setColor(textPrimary);
+                              textPaint.setTextSize(12f * s);
+                              String safeName = ellipsize(textPaint, tName, contentW - durW - 14f * s);
+                              canvas.drawText(safeName, padX, y + 12f * s, textPaint);
+
+                              float trackTop = y + 16.5f * s;
+                              float trackH = 5.5f * s;
+                              RectF track = new RectF(padX, trackTop, bmpW - padX, trackTop + trackH);
+                              fillPaint.setColor(bgInput);
+                              canvas.drawRoundRect(track, 3f * s, 3f * s, fillPaint);
+
+                              float ratio = (float) Math.max(0.06, Math.min(1.0, tMins / topMaxMin));
+                              RectF bar = new RectF(padX, trackTop, padX + (contentW * ratio), trackTop + trackH);
+                              fillPaint.setColor(barColors[i % barColors.length]);
+                              canvas.drawRoundRect(bar, 3f * s, 3f * s, fillPaint);
+
+                              y += rowH;
+                          }
+                      }
+                  }
+
+                  return bmp;
+              }
+          }
+          """
+          with open(os.path.join(JAVA_DIR, "PomodoroStatsWidget.java"), "w", encoding="utf-8") as f:
+              f.write(widget_java)
+
+          # 7. Patch MainActivity.java to register PomodoroWidgetPlugin cleanly
+          main_act_path = os.path.join(JAVA_DIR, "MainActivity.java")
+          if os.path.exists(main_act_path):
+              with open(main_act_path, "r", encoding="utf-8") as f:
+                  ma = f.read()
+              if "PomodoroWidgetPlugin" not in ma:
+                  if "import android.os.Bundle;" not in ma:
+                      ma = ma.replace(
+                          "import com.getcapacitor.BridgeActivity;",
+                          "import android.os.Bundle;\nimport com.getcapacitor.BridgeActivity;",
+                          1,
+                      )
+                  if "super.onCreate(savedInstanceState);" in ma:
+                      ma = ma.replace(
+                          "super.onCreate(savedInstanceState);",
+                          "registerPlugin(PomodoroWidgetPlugin.class);\n        super.onCreate(savedInstanceState);",
+                          1,
+                      )
+                  else:
+                      ma = re.sub(
+                          r"public class MainActivity extends BridgeActivity\s*\{\s*\}",
+                          (
+                              "public class MainActivity extends BridgeActivity {\n"
+                              "    @Override\n"
+                              "    public void onCreate(Bundle savedInstanceState) {\n"
+                              "        registerPlugin(PomodoroWidgetPlugin.class);\n"
+                              "        super.onCreate(savedInstanceState);\n"
+                              "    }\n"
+                              "}"
+                          ),
+                          ma,
+                      )
+                  with open(main_act_path, "w", encoding="utf-8") as f:
+                      f.write(ma)
+
+          # 8. Register PomodoroStatsWidget receiver in AndroidManifest.xml
+          manifest_path = os.path.join(APP_MAIN, "AndroidManifest.xml")
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r", encoding="utf-8") as f:
+                  manifest = f.read()
+              if "PomodoroStatsWidget" not in manifest:
+                  receiver_xml = """
+                  <receiver
+                      android:name=".PomodoroStatsWidget"
+                      android:exported="true"
+                      android:label="Pomodoro Stats">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                          <action android:name="io.github.r10hu.pomodoro.ACTION_WIDGET_REFRESH" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/widget_pomodoro_stats_info" />
+                  </receiver>
+              </application>"""
+                  manifest = manifest.replace("</application>", receiver_xml, 1)
+                  with open(manifest_path, "w", encoding="utf-8") as f:
+                      f.write(manifest)
+
+          print("Injected Android Home Screen Widget successfully!")
+          PYEOF
 
       - name: Accept Android SDK licenses and build Debug APK
         working-directory: _cap_build/android
