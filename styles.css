@@ -2161,3 +2161,463 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* ==========================================================================
+   7. FOCUS STATS & VISUALIZATION OVERLAY (100% Dynamic Theme Colors)
+   ========================================================================== */
+
+.stats-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: var(--bg-page);
+  z-index: 55;
+  overflow-y: auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 28px 22px 48px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.22s ease, visibility 0.22s ease, background-color 0.3s ease;
+}
+
+.stats-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.stats-shell {
+  width: 100%;
+  max-width: 960px;
+  margin: auto 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stats-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.stats-heading {
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.stats-subnote {
+  margin-top: 2px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.stats-subnote.is-ok {
+  color: var(--tag-today);
+}
+
+.stats-subnote.is-error {
+  color: var(--tag-overdue);
+}
+
+.stats-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stats-top-actions .icon-btn.is-spinning .material-symbols-outlined {
+  animation: tasks-spin 0.9s linear infinite;
+}
+
+/* KPI Strip */
+.stats-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stats-kpi-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stats-kpi-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.stats-kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.stats-kpi-value {
+  font-size: 1.95rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.stats-kpi-value.is-mint { color: var(--tag-today); }
+.stats-kpi-value.is-sky { color: var(--tag-tomorrow); }
+.stats-kpi-value.is-lavender { color: var(--tag-date); }
+.stats-kpi-value.is-peach { color: var(--tag-pending); }
+
+.stats-kpi-hint {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.stats-goal-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.stats-goal-input {
+  width: 46px;
+  text-align: center;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 2px 4px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.stats-goal-input:focus {
+  outline: none;
+  border-color: var(--tag-today);
+}
+
+.stats-goal-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: var(--bg-input);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.stats-goal-fill {
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--tag-today);
+  transition: width 0.35s ease;
+}
+
+/* Shared Card Header */
+.stats-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.stats-card-title {
+  font-size: 1.12rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.stats-card-meta {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* 12-Week Study Heatmap */
+.stats-heatmap-card {
+  padding: 20px 22px;
+}
+
+.stats-heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.stats-heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.stats-heatmap-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(18px, 1fr));
+  gap: 6px;
+  padding-left: 34px;
+  margin-bottom: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 340px;
+}
+
+.stats-heatmap-body {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 340px;
+}
+
+.stats-heatmap-days {
+  width: 26px;
+  flex-shrink: 0;
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  gap: 5px;
+  font-size: 0.68rem;
+  color: var(--text-secondary);
+  align-items: center;
+}
+
+.stats-heatmap-grid {
+  flex: 1;
+  display: grid;
+  grid-template-rows: repeat(7, 18px);
+  grid-template-columns: repeat(12, minmax(18px, 1fr));
+  grid-auto-flow: column;
+  gap: 5px;
+}
+
+.hm-cell {
+  width: 100%;
+  height: 100%;
+  min-width: 12px;
+  min-height: 12px;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  background-color: var(--bg-input);
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+
+.stats-heatmap-legend .hm-cell {
+  width: 12px;
+  height: 12px;
+  cursor: default;
+}
+
+.hm-cell:hover {
+  transform: scale(1.12);
+}
+
+.hm-cell.hm-l0 { background-color: var(--bg-input); opacity: 0.85; }
+.hm-cell.hm-l1 { background-color: var(--tag-today); opacity: 0.28; }
+.hm-cell.hm-l2 { background-color: var(--tag-today); opacity: 0.52; }
+.hm-cell.hm-l3 { background-color: var(--tag-today); opacity: 0.78; }
+.hm-cell.hm-l4 { background-color: var(--tag-today); opacity: 1; }
+.hm-cell.is-future { opacity: 0.28; cursor: default; }
+.hm-cell.is-today { outline: 1.5px solid var(--text-primary); outline-offset: 1px; }
+
+.stats-heatmap-hover {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  min-height: 1.2em;
+}
+
+/* Bottom Split Grid: Task Bars + 7-Day Chart */
+.stats-bottom-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 18px;
+}
+
+.stats-tasks-card,
+.stats-week-card {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+}
+
+.stats-range-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background-color: var(--bg-input);
+}
+
+.stats-range-btn {
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.stats-range-btn.is-active {
+  background-color: var(--station-active-bg);
+  color: var(--tag-today);
+}
+
+.stats-task-bars {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stats-task-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stats-task-row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.86rem;
+}
+
+.stats-task-name {
+  color: var(--text-primary);
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-task-dur {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stats-task-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background-color: var(--bg-input);
+  overflow: hidden;
+}
+
+.stats-task-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.stats-task-fill.is-mint { background-color: var(--tag-today); }
+.stats-task-fill.is-sky { background-color: var(--tag-tomorrow); }
+.stats-task-fill.is-lavender { background-color: var(--tag-date); }
+.stats-task-fill.is-peach { background-color: var(--tag-pending); }
+.stats-task-fill.is-rose { background-color: var(--tag-overdue); }
+
+.stats-empty-note {
+  margin: auto 0;
+  padding: 24px 0;
+  text-align: center;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+/* Last 7 Days Bar Chart */
+.stats-week-bars {
+  flex: 1;
+  min-height: 175px;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+  align-items: end;
+  padding-top: 8px;
+}
+
+.week-bar-col {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.week-bar-val {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  min-height: 1em;
+}
+
+.week-bar-track {
+  width: 100%;
+  max-width: 30px;
+  height: 120px;
+  border-radius: 999px;
+  background-color: var(--bg-input);
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.week-bar-fill {
+  width: 100%;
+  border-radius: 999px;
+  background-color: var(--tag-date);
+  opacity: 0.78;
+  transition: height 0.35s ease;
+}
+
+.week-bar-col.is-today .week-bar-fill {
+  background-color: var(--tag-today);
+  opacity: 1;
+}
+
+.week-bar-lbl {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.week-bar-col.is-today .week-bar-lbl {
+  color: var(--tag-today);
+}
+
+@media (max-width: 860px) {
+  .stats-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stats-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-kpi-value {
+    font-size: 1.55rem;
+  }
+}

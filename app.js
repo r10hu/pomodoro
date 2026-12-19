@@ -142,8 +142,9 @@
     audio.setTickEnabled(prefs.tickEnabled);
     audio.setMusicEnabled(prefs.musicEnabled);
 
-    // Initialize Modular Sheets & Tasks Managers
+    // Initialize Modular Sheets, Tasks & Stats Managers
     let tasksManager = null;
+    let statsManager = null;
     const sheetsManager = window.PomodoroSheets
       ? new window.PomodoroSheets({
           getAutoSync: () => prefs.autoSync !== false,
@@ -151,6 +152,16 @@
             if (connected && tasksManager) {
               tasksManager.syncFromGoogle({ userInitiated: false });
             }
+            if (statsManager) {
+              if (connected) {
+                statsManager.syncFromSheet({ userInitiated: false });
+              } else {
+                statsManager.pushToAndroidWidget();
+              }
+            }
+          },
+          onHistoryChange: () => {
+            if (statsManager) statsManager.refreshViewAndWidget();
           },
         })
       : null;
@@ -197,6 +208,35 @@
         addDate: document.getElementById("tasks-add-date"),
         addTime: document.getElementById("tasks-add-time"),
         clearScheduleBtn: document.getElementById("tasks-clear-schedule-btn"),
+      });
+    }
+
+    if (window.PomodoroStats) {
+      statsManager = new window.PomodoroStats({ sheets: sheetsManager });
+      statsManager.bindUI({
+        overlay: document.getElementById("stats-overlay"),
+        openBtn: document.getElementById("stats-open-btn"),
+        closeBtn: document.getElementById("stats-close-btn"),
+        refreshBtn: document.getElementById("stats-refresh-btn"),
+        statusNote: document.getElementById("stats-status-note"),
+        todayCount: document.getElementById("stats-today-count"),
+        todaySub: document.getElementById("stats-today-sub"),
+        todayTime: document.getElementById("stats-today-time"),
+        goalInput: document.getElementById("stats-goal-input"),
+        goalFill: document.getElementById("stats-goal-fill"),
+        goalPct: document.getElementById("stats-goal-pct"),
+        streakVal: document.getElementById("stats-streak-val"),
+        bestStreak: document.getElementById("stats-best-streak"),
+        peakHour: document.getElementById("stats-peak-hour"),
+        weekTotal: document.getElementById("stats-week-total"),
+        avgDay: document.getElementById("stats-avg-day"),
+        heatmapMonths: document.getElementById("stats-heatmap-months"),
+        heatmapGrid: document.getElementById("stats-heatmap-grid"),
+        heatmapHover: document.getElementById("stats-heatmap-hover"),
+        weekBars: document.getElementById("stats-week-bars"),
+        taskBars: document.getElementById("stats-task-bars"),
+        taskEmpty: document.getElementById("stats-task-empty"),
+        rangeButtons: Array.from(document.querySelectorAll(".stats-range-btn")),
       });
     }
 
@@ -280,6 +320,9 @@
         dynamicTheme.applyFromImage(artworkImg, prefs.theme);
       }
       savePreferences(prefs);
+      if (statsManager) {
+        window.setTimeout(() => statsManager.pushToAndroidWidget(), 350);
+      }
     }
 
     // ----------------------------------------------------------------------
@@ -372,6 +415,9 @@
         dynamicTheme.applyFromImage(artworkImg, prefs.theme);
       }
       savePreferences(prefs);
+      if (statsManager) {
+        window.setTimeout(() => statsManager.pushToAndroidWidget(), 450);
+      }
     }
 
     // ----------------------------------------------------------------------

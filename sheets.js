@@ -53,9 +53,10 @@
   }
 
   class PomodoroSheets {
-    constructor({ getAutoSync = () => true, onConfigSaved = null } = {}) {
+    constructor({ getAutoSync = () => true, onConfigSaved = null, onHistoryChange = null } = {}) {
       this.getAutoSync = getAutoSync;
       this.onConfigSaved = onConfigSaved;
+      this.onHistoryChange = onHistoryChange;
       this.history = this._loadHistory();
       this.syncConfig = this._loadSyncConfig();
       this.isUploading = false;
@@ -86,6 +87,16 @@
     // ----------------------------------------------------------------------
     // Shared Private Apps Script Helpers (also used by tasks.js)
     // ----------------------------------------------------------------------
+    getHistory() {
+      return this.history.slice();
+    }
+
+    _notifyHistoryChange() {
+      if (typeof this.onHistoryChange === "function") {
+        this.onHistoryChange(this.getHistory());
+      }
+    }
+
     getSyncConfig() {
       const url = (this.el.urlInput ? this.el.urlInput.value : this.syncConfig.scriptUrl).trim();
       const passcode = this.el.passcodeInput ? this.el.passcodeInput.value : this.syncConfig.passcode;
@@ -368,6 +379,7 @@
       this.history.push(entry);
       this._saveHistory();
       this.renderSummary();
+      this._notifyHistoryChange();
 
       if (this.getAutoSync() && this.isConfigured()) {
         this.uploadPending({ silentIfNone: true, isAuto: true });
@@ -557,6 +569,7 @@
       this.history = [];
       this._saveHistory();
       this.renderSummary();
+      this._notifyHistoryChange();
       this.setStatus("Local browser history cleared.", "ok");
     }
   }

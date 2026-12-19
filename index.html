@@ -9,16 +9,17 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
 
   <!-- Main Stylesheet (Color scheme variables are right at the top of styles.css) -->
-  <link rel="stylesheet" href="styles.css?v=10">
+  <link rel="stylesheet" href="styles.css?v=11">
 
   <!-- Modular App Scripts (order matters: config -> theme -> audio -> timer -> sheets -> tasks -> app) -->
   <script defer src="config.js?v=5"></script>
   <script defer src="theme.js?v=5"></script>
   <script defer src="audio.js?v=5"></script>
   <script defer src="timer.js?v=5"></script>
-  <script defer src="sheets.js?v=7"></script>
+  <script defer src="sheets.js?v=11"></script>
   <script defer src="tasks.js?v=9"></script>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="stats.js?v=11"></script>
+  <script defer src="app.js?v=11"></script>
 </head>
 <body>
   <!-- Top-Right Corner Controls -->
@@ -31,6 +32,15 @@
       title="Toggle Tasks Panel"
     >
       <span class="material-symbols-outlined">checklist</span>
+    </button>
+    <button
+      type="button"
+      id="stats-open-btn"
+      class="icon-btn"
+      aria-label="Open focus stats"
+      title="Focus Stats &amp; Heatmap"
+    >
+      <span class="material-symbols-outlined">bar_chart</span>
     </button>
     <button
       type="button"
@@ -573,6 +583,143 @@
           <ul id="recent-sessions-list" class="recent-sessions-list"></ul>
         </div>
       </section>
+    </div>
+  </div>
+
+  <!-- Focus Stats & Visualization Overlay -->
+  <div
+    id="stats-overlay"
+    class="stats-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-hidden="true"
+    aria-label="Focus Statistics"
+  >
+    <div class="stats-shell">
+      <div class="stats-top-bar">
+        <div>
+          <h1 class="stats-heading">Focus Stats</h1>
+          <p id="stats-status-note" class="stats-subnote" aria-live="polite">Local browser history</p>
+        </div>
+        <div class="stats-top-actions">
+          <button
+            type="button"
+            id="stats-refresh-btn"
+            class="icon-btn"
+            aria-label="Sync stats from Google Sheet"
+            title="Refresh from Google Sheet"
+          >
+            <span class="material-symbols-outlined">sync</span>
+          </button>
+          <button
+            type="button"
+            id="stats-close-btn"
+            class="icon-btn close-btn"
+            aria-label="Close stats"
+            title="Close (Esc)"
+          >
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 1. KPI Summary Strip -->
+      <section class="stats-kpi-grid" aria-label="Today and streak summary">
+        <div class="bento-card stats-kpi-card">
+          <span class="stats-kpi-label">Today&rsquo;s Pomodoros</span>
+          <strong id="stats-today-count" class="stats-kpi-value is-lavender">0</strong>
+          <span id="stats-today-sub" class="stats-kpi-hint">Focus sessions</span>
+        </div>
+
+        <div class="bento-card stats-kpi-card">
+          <div class="stats-kpi-head-row">
+            <span class="stats-kpi-label">Today&rsquo;s Focus Time</span>
+            <label class="stats-goal-edit" title="Edit daily focus goal in minutes">
+              <span>Goal</span>
+              <input
+                type="number"
+                id="stats-goal-input"
+                class="stats-goal-input"
+                min="15"
+                max="960"
+                step="15"
+                value="180"
+                aria-label="Daily focus goal in minutes"
+              >
+              <span>m</span>
+            </label>
+          </div>
+          <strong id="stats-today-time" class="stats-kpi-value is-mint">0m</strong>
+          <div class="stats-goal-track" aria-hidden="true">
+            <div id="stats-goal-fill" class="stats-goal-fill" style="width: 0%"></div>
+          </div>
+          <span id="stats-goal-pct" class="stats-kpi-hint">0% of 3h goal</span>
+        </div>
+
+        <div class="bento-card stats-kpi-card">
+          <span class="stats-kpi-label">Study Streak</span>
+          <strong id="stats-streak-val" class="stats-kpi-value is-sky">0d</strong>
+          <span id="stats-best-streak" class="stats-kpi-hint">Best: 0d</span>
+        </div>
+
+        <div class="bento-card stats-kpi-card">
+          <span class="stats-kpi-label">Peak Hour &middot; 7d</span>
+          <strong id="stats-peak-hour" class="stats-kpi-value is-peach">--:--</strong>
+          <span id="stats-week-total" class="stats-kpi-hint">7-day: 0m</span>
+        </div>
+      </section>
+
+      <!-- 2. 12-Week Study Heatmap -->
+      <section class="bento-card stats-heatmap-card" aria-labelledby="stats-heatmap-title">
+        <div class="stats-card-head">
+          <h2 id="stats-heatmap-title" class="stats-card-title">12-Week Study Heatmap</h2>
+          <div class="stats-heatmap-legend" aria-hidden="true">
+            <span>Less</span>
+            <span class="hm-cell hm-l0"></span>
+            <span class="hm-cell hm-l1"></span>
+            <span class="hm-cell hm-l2"></span>
+            <span class="hm-cell hm-l3"></span>
+            <span class="hm-cell hm-l4"></span>
+            <span>More</span>
+          </div>
+        </div>
+        <div class="stats-heatmap-scroll">
+          <div id="stats-heatmap-months" class="stats-heatmap-months" aria-hidden="true"></div>
+          <div class="stats-heatmap-body">
+            <div class="stats-heatmap-days" aria-hidden="true">
+              <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
+            </div>
+            <div id="stats-heatmap-grid" class="stats-heatmap-grid" role="grid" aria-label="12 week focus heatmap"></div>
+          </div>
+        </div>
+        <p id="stats-heatmap-hover" class="stats-heatmap-hover">Hover or tap any square to see that day&rsquo;s total.</p>
+      </section>
+
+      <!-- 3. Bottom Split: Time Spent on Tasks + Last 7 Days Bar Chart -->
+      <div class="stats-bottom-grid">
+        <section class="bento-card stats-tasks-card" aria-labelledby="stats-tasks-title">
+          <div class="stats-card-head">
+            <h2 id="stats-tasks-title" class="stats-card-title">Time Spent on Tasks</h2>
+            <div class="stats-range-pills" role="tablist" aria-label="Task breakdown timeframe">
+              <button type="button" class="stats-range-btn" data-range="today">Today</button>
+              <button type="button" class="stats-range-btn is-active" data-range="week">7d</button>
+              <button type="button" class="stats-range-btn" data-range="all">All</button>
+            </div>
+          </div>
+          <ul id="stats-task-bars" class="stats-task-bars"></ul>
+          <p id="stats-task-empty" class="stats-empty-note" hidden>
+            No focus sessions in this timeframe yet.
+          </p>
+        </section>
+
+        <section class="bento-card stats-week-card" aria-labelledby="stats-week-title">
+          <div class="stats-card-head">
+            <h2 id="stats-week-title" class="stats-card-title">Last 7 Days</h2>
+            <span id="stats-avg-day" class="stats-card-meta">Avg: 0m / day</span>
+          </div>
+          <div id="stats-week-bars" class="stats-week-bars" aria-label="Daily focus minutes for the last 7 days"></div>
+        </section>
+      </div>
     </div>
   </div>
 </body>
