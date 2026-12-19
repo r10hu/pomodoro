@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined">
 
   <!-- Main Stylesheet (Color scheme variables are right at the top of styles.css) -->
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 
   <!-- Modular App Scripts (order matters: config -> theme -> audio -> timer -> sheets -> tasks -> app) -->
   <script defer src="config.js?v=5"></script>
@@ -632,8 +632,13 @@
         </div>
 
         <div class="bento-card stats-kpi-card">
-          <div class="stats-kpi-head-row">
-            <span class="stats-kpi-label">Today&rsquo;s Focus Time</span>
+          <span class="stats-kpi-label">Today&rsquo;s Focus Time</span>
+          <strong id="stats-today-time" class="stats-kpi-value is-mint">0m</strong>
+          <div class="stats-goal-track" aria-hidden="true">
+            <div id="stats-goal-fill" class="stats-goal-fill" style="width: 0%"></div>
+          </div>
+          <div class="stats-goal-footer">
+            <span id="stats-goal-pct" class="stats-kpi-hint">0% of 3h goal</span>
             <label class="stats-goal-edit" title="Edit daily focus goal in minutes">
               <span>Goal</span>
               <input
@@ -643,17 +648,13 @@
                 min="15"
                 max="960"
                 step="15"
+                inputmode="numeric"
                 value="180"
                 aria-label="Daily focus goal in minutes"
               >
               <span>m</span>
             </label>
           </div>
-          <strong id="stats-today-time" class="stats-kpi-value is-mint">0m</strong>
-          <div class="stats-goal-track" aria-hidden="true">
-            <div id="stats-goal-fill" class="stats-goal-fill" style="width: 0%"></div>
-          </div>
-          <span id="stats-goal-pct" class="stats-kpi-hint">0% of 3h goal</span>
         </div>
 
         <div class="bento-card stats-kpi-card">

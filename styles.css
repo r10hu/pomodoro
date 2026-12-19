@@ -2173,6 +2173,7 @@ select {
   background-color: var(--bg-page);
   z-index: 55;
   overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -2192,6 +2193,7 @@ select {
 .stats-shell {
   width: 100%;
   max-width: 960px;
+  min-width: 0;
   margin: auto 0;
   display: flex;
   flex-direction: column;
@@ -2245,16 +2247,20 @@ select {
 
 .stats-kpi-card {
   padding: 18px 20px;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.stats-kpi-head-row {
+.stats-goal-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 2px;
 }
 
 .stats-kpi-label {
@@ -2286,21 +2292,32 @@ select {
 .stats-goal-edit {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   font-size: 0.72rem;
   color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .stats-goal-input {
-  width: 46px;
+  width: 48px;
   text-align: center;
   background-color: var(--bg-input);
   border: 1px solid var(--border-subtle);
   border-radius: 6px;
-  padding: 2px 4px;
-  font-size: 0.74rem;
+  padding: 2px 6px;
+  font-size: 0.76rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.stats-goal-input::-webkit-outer-spin-button,
+.stats-goal-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .stats-goal-input:focus {
@@ -2609,15 +2626,71 @@ select {
 }
 
 @media (max-width: 860px) {
+  .stats-overlay {
+    padding: 18px 14px 36px;
+  }
+
+  .stats-shell {
+    gap: 14px;
+  }
+
   .stats-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .stats-kpi-card {
+    padding: 14px 14px;
+  }
+
+  .stats-heatmap-card,
+  .stats-tasks-card,
+  .stats-week-card {
+    padding: 16px 14px;
+    min-width: 0;
+  }
+
+  .stats-heatmap-months {
+    min-width: 0;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3px;
+    padding-left: 26px;
+    font-size: 0.66rem;
+  }
+
+  .stats-heatmap-body {
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .stats-heatmap-days {
+    width: 20px;
+    gap: 3px;
+    font-size: 0.62rem;
+  }
+
+  .stats-heatmap-grid {
+    grid-template-rows: repeat(7, 14px);
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .hm-cell {
+    min-width: 0;
+    min-height: 0;
+    border-radius: 3px;
   }
 
   .stats-bottom-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
   }
 
   .stats-kpi-value {
-    font-size: 1.55rem;
+    font-size: 1.5rem;
+  }
+
+  .stats-week-bars {
+    gap: 6px;
   }
 }
